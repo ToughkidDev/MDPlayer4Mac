@@ -99,6 +99,26 @@ internal static class MucoMsxCompileTests
         check(Refused("MSXA t200 o4 ?DB1 "+notes+"\n")==null,"A long packed MSX row was refused.");
         check(Refused("MSXA t200 o4 "+notes+"\n")?.Contains("(code 17)")==true,"A long plain MSX row was not code 17.");
         MucoMsx20261118(check,Refused);
+        // An instrument program (?IM) defined over several PSGS rows: the rows after the first are
+        // in the program too, so ?XPperiod,level,1 and levels 13-15 are taken there as on the
+        // first row, and the MUB is the one of the same program on one row (MUC2MUB 2026-11-29,
+        // Usas MUS0080-8A; the whole msPb file, the title being the same).
+        string Program(string body)=>"#title t\n?IM0={10,10,10,10,10,10,10,10,10,10,10,10}\n"+body+"\nMSXD ?XU1 ?XT1 ?MV0,$11 ?IM0 v12 o4 c%2 ?IM- ?XC r%4 !\n";
+        byte[] oneRow=Compile(Program("PSGS ?FD10={?XM2,1 ?XP384,12 ?XP512,14,1 ?XP0,7,1 ?FR}"));
+        check(Refused(Program("PSGS ?FD10={?XM2,1 ?XP384,12\nPSGS ?XP512,14,1 ?XP0,7,1 ?FR}"))==null
+            && Compile(Program("PSGS ?FD10={?XM2,1 ?XP384,12\nPSGS ?XP512,14,1 ?XP0,7,1 ?FR}")).SequenceEqual(oneRow),
+            "?XP with the step flag on a later row of a program was refused or compiled otherwise.");
+        check(Compile(Program("PSGS ?FD10={?XM2,1\nPSGS ?XP384,12 ?XP512,14\nPSGS ?XP0,7,1 ?FR}")).SequenceEqual(oneRow),
+            "A level of 14 on a later row of a program was refused or compiled otherwise.");
+        // Outside a program a level stays 0-12 and the flag is not taken, on any row.
+        check(Refused("#title t\nPSGS ?FD10={?XM2,1\nPSGS ?XP512,14 ?FR}\nMSXD ?XU1 ?XT1 v12 o4 ?FC10 c%2 !\n")?.Contains("(code 9)")==true,
+            "A level of 14 outside an instrument program was taken.");
+        // A refusal of the MSX grammar keeps MucoMSX's first row and names the row as written on the next.
+        // (A row is named for what the rows' parser finds; a value checked when the data is packed, as
+        // a level over 12 outside a program, comes without one.)
+        string onRow=Refused("#title t\n\nPSGS ?FD10={?XM2,1\nPSGS ?XP512,12,1 ?FR}\nMSXD ?XU1 ?XT1 v12 o4 ?FC10 c%2 !\n");
+        check(onRow!=null && onRow.StartsWith("Error, line unknown (code 9): Command not valid for this channel\nline 4: PSGS: ") && !onRow.Contains("(column"),
+            "A refusal of the MSX grammar did not name the row as written: "+onRow);
         Console.WriteLine("PASS MucoMSX MUC output: classic/extended mode, column-1 rows, rest merging, ties, header tags, source refusals");
     }
 

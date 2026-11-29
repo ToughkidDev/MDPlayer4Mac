@@ -38,9 +38,23 @@ internal static class MsxMusicalCompiler
         // Compact rows are parsed line by line: their [ ] repeats and L loop carry over to the next line.
         internal readonly Dictionary<string,(List<(string Target,int? Escape)> Loops,string LoopPoint)> Compact=new();
         internal (bool Normal,int Default,int Octave,int Clock,int Volume,bool Direct)? ProgramContext;
+        // The instrument program (?IM) a definition written over several rows belongs to: each row
+        // gets a parser of its own, and the rows after the first are in the program as much as the first.
+        internal int? BlockProgram;
+    }
+    // "line 72: PSGS: …": the row as written and its own name (a PSGS row is compiled as MSXD).
+    // The column the parser counts is in the row as rewritten for it, not as written, so it goes.
+    private static string OnRow(int number,string written,string compiledAs,string message)
+    {
+        string name=Regex.Match(written,@"^\s*(\S+)").Groups[1].Value;
+        message=Regex.Replace(message,@" \(column \d+\)$","");
+        if(name.Length>0&&message.StartsWith(compiledAs+": ",StringComparison.Ordinal))message=name+": "+message[(compiledAs.Length+2)..];
+        return "line "+number+": "+message;
     }
     internal static Compilation Parse(string source,Func<string,Stream> asset,byte[] voiceBank=null)
     {
+        // the rows as written, for the row an error is on (PSGS / SCCS / OPLS rows are lowered to MSXD / SCCA / MSXA)
+        string[] written=source.Replace("\r\n","\n").Replace('\r','\n').Split('\n');
         source=ResolveBankImports(source,asset);source=LowerShared(source);
         var b=new Build();var lines=new List<string>();
         foreach(string raw in source.Split('\n'))
@@ -101,14 +115,19 @@ internal static class MsxMusicalCompiler
         bool opll=b.Standard.Count>0||extended.Overlaps(OpllChannels);
         b.Timer=b.Standard.Count>0?225:198;
         foreach(string ch in Channels)b.Defaults[ch]=(b.Standard.Contains(ch)?24:1,b.Standard.Contains(ch)?6:4,128);
-        foreach(string raw in lines)
+        // Rows compiled one by one keep their place, unless standard tracks were gathered into one
+        // row each above or ?WS imports added rows: then an error has no row, as MucoMSX's has none.
+        bool rowsKept=b.Standard.Count==0&&lines.Count==written.Length;
+        for(int index=0;index<lines.Count;index++)
         {
+            string raw=lines[index];
             string line=Global(raw.Split(';')[0].Trim());if(line.Length==0){b.Legacy.Add(raw);continue;}
             if(line.StartsWith("#title ",StringComparison.Ordinal)){b.Title=line[7..].Trim();b.Legacy.Add(raw);continue;}
             if(Regex.IsMatch(line,@"^#msx\s+compact\b",RegexOptions.IgnoreCase))throw new FormatException("A document-wide compact mode is not supported.");
             if(Resource(b,line)){b.Legacy.Add(raw);continue;}
             Match row=Row.Match(line);if(!row.Success||!extended.Contains(row.Groups[1].Value)){b.Legacy.Add(raw);continue;}
-            new Parser(b,row.Groups[1].Value,row.Groups[2].Value).Run();
+            try { new Parser(b,row.Groups[1].Value,row.Groups[2].Value).Run(); }
+            catch(FormatException e) when(rowsKept) { throw new FormatException(OnRow(index+1,written[index],row.Groups[1].Value,e.Message),e); }
         }
         if(b.InBlock)throw new FormatException("Unclosed MSX definition.");
         foreach(var (ch,state) in b.Compact)if(state.Loops.Count>0)throw new FormatException(ch+": Unclosed [ ] repeat.");
@@ -250,6 +269,8 @@ internal static class MsxMusicalCompiler
         {
             b=build;ch=channel;text=source;(def,octave,clock)=b.Defaults[ch];normal=b.Standard.Contains(ch);
             if(!normal&&b.Compact.TryGetValue(ch,out var state))(loops,loopPoint)=state;
+            // a row inside a definition begun on an earlier row: in its program, and compact as it began
+            if(b.InBlock){programId=b.BlockProgram;if(b.ProgramContext!=null)normal=false;}
         }
         private void Error(string msg)=>throw new FormatException(ch+": "+msg+" (column "+(pos+1)+")");
         private void Spaces(){while(pos<text.Length&&char.IsWhiteSpace(text[pos]))pos++;}
@@ -300,7 +321,7 @@ internal static class MsxMusicalCompiler
                 Spaces();if(pos==text.Length)break;
                 if(!b.InBlock&&!b.Routes.ContainsKey(ch)&&!Regex.IsMatch(text[pos..],@"^[@?][RP]"))Route();
                 char c=text[pos++];
-                if(c=='}') {if(!b.InBlock)Error("Unmatched }");if(!normal&&loops.Count!=b.BlockLoops)Error("A [ ] repeat cannot cross the end of a definition");b.InBlock=false;programId=null;if(b.ProgramContext is {} saved){(normal,def,octave,clock,volume,direct)=saved;b.ProgramContext=null;}continue;}
+                if(c=='}') {if(!b.InBlock)Error("Unmatched }");if(!normal&&loops.Count!=b.BlockLoops)Error("A [ ] repeat cannot cross the end of a definition");b.InBlock=false;programId=null;b.BlockProgram=null;if(b.ProgramContext is {} saved){(normal,def,octave,clock,volume,direct)=saved;b.ProgramContext=null;}continue;}
                 if(c==':'){Emit("L"+Num()+":");continue;}
                 if(c=='!') {if(programId.HasValue&&!b.TablePrograms.Contains(programId.Value))Error("Use ?FR to end an instrument-map program");if(normal&&b.InBlock)Error("Use ?FR to end a runtime phrase");if(loopPoint!=null&&(normal||!b.InBlock)){if(!normal&&loops.Count>0)Error("! inside a [ ] repeat");Emit("jump "+loopPoint);if(!normal)loopPoint=null;}Emit("end");if(normal)closed=true;continue;}
                 if("abcdefgr".Contains(c)){Note(c);continue;}
@@ -502,7 +523,7 @@ internal static class MsxMusicalCompiler
             {
                 int id=Num(0,cmd=='R'?9:255);Spaces();if(pos==text.Length||text[pos]!='{'||b.InBlock)Error("Definition requires { ... }");pos++;b.InBlock=true;b.BlockLoops=loops.Count;
                 if(cmd=='R'){if(!b.Rhythms.TryAdd(id,"R"+id))Error("Duplicate rhythm definition");Emit("R"+id+":");}
-                else{Emit("L"+id+":");if(b.ProgramLabels.Contains(id))programId=id;if(normal&&b.ProgramLabels.Contains(id)){b.ProgramContext=(normal,def,octave,clock,volume,direct);normal=false;}}return;
+                else{Emit("L"+id+":");if(b.ProgramLabels.Contains(id))programId=id;b.BlockProgram=programId;if(normal&&b.ProgramLabels.Contains(id)){b.ProgramContext=(normal,def,octave,clock,volume,direct);normal=false;}}return;
             }
             if("edmha".Contains(cmd)&&Off)
             {
