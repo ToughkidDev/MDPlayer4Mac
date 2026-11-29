@@ -114,10 +114,20 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: |
           NOTES_FILE="macos/release-notes/$TAG_NAME.md"
-          if [ -f "$NOTES_FILE" ]; then
-            gh release create "$TAG_NAME" release/MDPlayer4Mac-osx-arm64.zip release/MDPlayer4Mac-osx-arm64.zip.sha256 \
+          ASSETS="release/MDPlayer4Mac-osx-arm64.zip release/MDPlayer4Mac-osx-arm64.zip.sha256"
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            # A release made by hand for this tag (on the web, before this job ran): fill it in
+            # instead of failing, replacing files of the same name.
+            gh release upload "$TAG_NAME" $ASSETS --clobber
+            if [ -f "$NOTES_FILE" ]; then
+              gh release edit "$TAG_NAME" --title "MDPlayer4Mac $TAG_NAME" --notes-file "$NOTES_FILE" --draft=false --latest
+            else
+              gh release edit "$TAG_NAME" --title "MDPlayer4Mac $TAG_NAME" --draft=false --latest
+            fi
+          elif [ -f "$NOTES_FILE" ]; then
+            gh release create "$TAG_NAME" $ASSETS \
               --title "MDPlayer4Mac $TAG_NAME" --notes-file "$NOTES_FILE" --latest
           else
-            gh release create "$TAG_NAME" release/MDPlayer4Mac-osx-arm64.zip release/MDPlayer4Mac-osx-arm64.zip.sha256 \
+            gh release create "$TAG_NAME" $ASSETS \
               --title "MDPlayer4Mac $TAG_NAME" --generate-notes --latest
           fi
