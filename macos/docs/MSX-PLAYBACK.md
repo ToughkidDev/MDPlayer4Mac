@@ -365,7 +365,16 @@ Output corrections found by comparing the larger test set:
   and ends a window after the last CR/LF of the record that brings it to 15,000
   bytes, so the largest accepted source is 14,976 bytes; `SourceWindows`
   reproduces this. Any other error of the MSX grammar is reported with
-  MucoMSX's code 9 line followed by the reason found here.
+  MucoMSX's code 9 line followed by the reason found here; when the reason is
+  found on one row (and the rows were compiled one by one, without standard
+  tracks gathered into one row each), it starts with that row as written and
+  its own name: `line 72: PSGS: …`. The column the rows' parser counts is in the
+  row as rewritten for it, so it is left out (v0.3.7).
+* A definition written over several rows (`PSGS ?FDn={ … ` and `PSGS … ?FR }`)
+  is one definition: when it is an instrument program (`?IM`), its later rows
+  take what only a program takes, `?XPperiod,level,1` and levels 13 to 15, as
+  its first row does, and compile to what the same program on one row compiles
+  to, as in MUC2MUB. They were refused with code 9 (v0.3.7).
 
 Not changed: the sequencers. A missing `#voice` file is still an error here;
 MucoMSX prints `Warning: voice not found:` and compiles the source without
