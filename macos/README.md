@@ -256,7 +256,7 @@ WinForms 코드는 저장소의 `MDPlayer/`에 그대로 두고, macOS 쪽 코�
 - 다음 곡 자동 재생, 반복/랜덤 재생, 재생 속도 조절, 자동 재생
 - 채널 뷰 크기 전환: 25% / 50% / 75% / 100% (기본 75%)
 - Windows판 설정 창 구성과 About 화면. 현재 실제로 연결된 설정은 Output 중심임.
-- 태그를 푸시하면 Apple Silicon용 macOS 앱을 자동으로 빌드해 GitHub Release에 올림.
+- 릴리스 준비 커밋(버전과 변경 사항 문서)이나 태그를 푸시하면 Apple Silicon용 macOS 앱을 자동으로 빌드해 GitHub Release에 올림.
 
 ## 지원 포맷
 
@@ -425,8 +425,14 @@ Xcode가 처리함. 번들 구성은 릴리즈 워크플로와 같음.
 
 ## 릴리즈
 
-`v*` 태그를 푸시하면 `.github/workflows/release-macos.yml`이 Apple Silicon용 자체 포함 앱을
-빌드해 Release에 첨부함.
+`.github/workflows/release-macos.yml`이 Apple Silicon용 자체 포함 앱을 빌드해 Release에 첨부함.
+시작하는 방법은 두 가지임.
+
+- `MDPlayer4Mac` 브랜치에 푸시할 때, `macos/MDPlayerUI/MDPlayerUI.csproj`의 버전에 맞는 변경 사항
+  문서(`macos/release-notes/vX.Y.Z.md`)가 있고 그 버전의 릴리스와 태그가 아직 없으면 릴리스함.
+  태그는 빌드한 커밋에 자동으로 붙음. 곧 버전을 올리고 변경 사항 문서를 넣은 커밋을 푸시하면
+  릴리스가 나가므로, 준비만 해 둘 때는 변경 사항 문서를 올리지 않음.
+- `v*` 태그를 직접 푸시해도 됨.
 
 ```bash
 git tag v0.2.3

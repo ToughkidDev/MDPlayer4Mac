@@ -1,16 +1,71 @@
 name: Release macOS app
 
+# A release is made in one of two ways:
+#  - a push to the MDPlayer4Mac branch whose MDPlayerUI.csproj version has release notes
+#    (macos/release-notes/vX.Y.Z.md) but no release yet: the "Prepare vX.Y.Z release"
+#    commit is what releases it, and the tag is made here, on the commit that was built;
+#  - a v* tag pushed by hand, as before.
 on:
   push:
+    branches:
+      - MDPlayer4Mac
     tags:
       - "v*"
 
 permissions:
   contents: write
 
+# One at a time: a second push waits, then finds the release made and does nothing.
+concurrency:
+  group: release-macos
+  cancel-in-progress: false
+
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Decide whether there is a version to release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "Releasing the pushed tag $GITHUB_REF_NAME."
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          VERSION="$(sed -n 's:.*<Version>\([0-9][0-9.]*\)</Version>.*:\1:p' macos/MDPlayerUI/MDPlayerUI.csproj | head -n 1)"
+          if [ -z "$VERSION" ]; then
+            echo "No version found in macos/MDPlayerUI/MDPlayerUI.csproj: nothing to release."
+            exit 0
+          fi
+          TAG="v$VERSION"
+          if [ ! -f "macos/release-notes/$TAG.md" ]; then
+            echo "$TAG has no release notes (macos/release-notes/$TAG.md): nothing to release."
+            exit 0
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" >/dev/null 2>&1; then
+            echo "$TAG is already released."
+            exit 0
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "The tag $TAG exists without a published release: that is the tag's own run to finish, not this push's."
+            exit 0
+          fi
+          echo "Releasing $TAG from this push."
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
   release:
+    needs: plan
+    if: needs.plan.outputs.tag != ''
     runs-on: macos-15
+    env:
+      TAG_NAME: ${{ needs.plan.outputs.tag }}
 
     steps:
       - name: Check out source
@@ -37,7 +92,7 @@ jobs:
           --self-contained true
           --property:PublishSingleFile=true
           --property:DebugType=None
-          --property:Version=${GITHUB_REF_NAME#v}
+          --property:Version=${TAG_NAME#v}
           --output release/publish
 
       - name: Create signed macOS app bundle
@@ -45,7 +100,7 @@ jobs:
           APP="release/MDPlayer4Mac.app"
           MACOS_DIR="$APP/Contents/MacOS"
           RESOURCES_DIR="$APP/Contents/Resources"
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${TAG_NAME#v}"
           mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
           cp -R release/publish/. "$MACOS_DIR/"
           cp macos/MDPlayerUI/Assets/MDPlayer4Mac.icns "$RESOURCES_DIR/MDPlayer4Mac.icns"
@@ -111,7 +166,6 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ github.ref_name }}
         run: |
           NOTES_FILE="macos/release-notes/$TAG_NAME.md"
           ASSETS="release/MDPlayer4Mac-osx-arm64.zip release/MDPlayer4Mac-osx-arm64.zip.sha256"
@@ -125,9 +179,10 @@ jobs:
               gh release edit "$TAG_NAME" --title "MDPlayer4Mac $TAG_NAME" --draft=false --latest
             fi
           elif [ -f "$NOTES_FILE" ]; then
-            gh release create "$TAG_NAME" $ASSETS \
+            # --target makes the tag on the commit built here when the tag is not there yet.
+            gh release create "$TAG_NAME" $ASSETS --target "$GITHUB_SHA" \
               --title "MDPlayer4Mac $TAG_NAME" --notes-file "$NOTES_FILE" --latest
           else
-            gh release create "$TAG_NAME" $ASSETS \
+            gh release create "$TAG_NAME" $ASSETS --target "$GITHUB_SHA" \
               --title "MDPlayer4Mac $TAG_NAME" --generate-notes --latest
           fi
