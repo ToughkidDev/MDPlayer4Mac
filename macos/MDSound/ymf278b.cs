@@ -979,7 +979,11 @@ namespace MDSound
                         slot.loopaddr = (UInt32)(buf.Item1[buf.Item2 + 4] + (buf.Item1[buf.Item2 + 3] << 8));
                         slot.endaddr = (UInt32)(((buf.Item1[buf.Item2 + 6] + (buf.Item1[buf.Item2 + 5] << 8)) ^ 0xFFFF));
 
-                        if ((chip.regs[reg + 4] & 0x080) != 0)
+                        // A new wave restarts the note only while this slot is keyed on (R#68+slot
+                        // bit 7), as libvgm and openMSX do. This read R#(8+slot+4), the wave number
+                        // of the slot four along, so a wave number of 128 or more there (every RAM
+                        // wave) started a note here without a key on.
+                        if ((chip.regs[0x68 + snum] & 0x080) != 0)
                             ymf278b_keyOnHelper(chip, slot);
                         break;
                     case 1:

@@ -13,10 +13,14 @@ internal static class Opl4SampleRamTests
         check(Movement(Song(viaRegisters:false, dataAt:RamSize - WaveLength)) > 100_000, "OPL4 RAM wave from a data block at the top of 2 MB does not play");
         check(Movement(Song(viaRegisters:true, dataAt:RamSize - WaveLength)) > 100_000, "OPL4 RAM wave written through the memory registers at the top of 2 MB does not play");
         check(Movement(Song(viaRegisters:false, dataAt:0x1000)) > 100_000, "OPL4 RAM wave in the first 512 KB does not play");
+        // Choosing a wave is not a key on, whatever the wave numbers of the other slots are.
+        check(Movement(Song(viaRegisters:false, dataAt:0x1000, keyOn:false, neighbourWave:0x91), all:true) == 0, "OPL4 wave number write started a note without a key on");
+        // A wave number written while the slot is keyed on is heard.
+        check(Movement(Song(viaRegisters:false, dataAt:0x1000, keyOn:true, waveAfterKeyOn:true)) > 100_000, "OPL4 wave number written during key on does not play");
     }
 
     // RAM wave 384: its 12-byte header at the start of the RAM, an 8-bit square wave at dataAt.
-    static byte[] Song(bool viaRegisters, int dataAt)
+    static byte[] Song(bool viaRegisters, int dataAt, bool keyOn = true, int neighbourWave = -1, bool waveAfterKeyOn = false)
     {
         int address = RamBase + dataAt, last = WaveLength - 1;
         byte[] header = { (byte)(address >> 16), (byte)(address >> 8), (byte)address, 0, 0,
@@ -56,8 +60,18 @@ internal static class Opl4SampleRamTests
         Write(2, 0xf9, 0x00);
         Write(2, 0x38, 0x10); Write(2, 0x20, 0x01); // octave 1, F-number 0, wave number bit 8
         Write(2, 0x50, 0x01);                       // full level
-        Write(2, 0x08, 0x80);                       // wave 384
-        Write(2, 0x68, 0x80);                       // key on
+        if (neighbourWave >= 0) Write(2, 0x08 + 4, neighbourWave);   // the wave number of the slot four along
+        if (waveAfterKeyOn)
+        {
+            Write(2, 0x68, 0x80);                   // key on with wave 0, which is empty here
+            body.AddRange(new byte[] { 0x61, 0x10, 0x00 });
+            Write(2, 0x08, 0x80);                   // wave 384 while keyed on
+        }
+        else
+        {
+            Write(2, 0x08, 0x80);                   // wave 384
+            if (keyOn) Write(2, 0x68, 0x80);        // key on
+        }
         body.AddRange(new byte[] { 0x61, 0x44, 0xac, 0x66 });   // one second, end
 
         byte[] vgm = new byte[0x100 + body.Count];
@@ -73,7 +87,7 @@ internal static class Opl4SampleRamTests
 
     // How much the output moves from one frame to the next. Memory that is not there reads as
     // a constant, which is not silence but does not move either.
-    static long Movement(byte[] vgm)
+    static long Movement(byte[] vgm, bool all = false)
     {
         string folder = Path.Combine(Path.GetTempPath(), "mdplayer-opl4-ram-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
@@ -85,7 +99,7 @@ internal static class Opl4SampleRamTests
             for (int i = 0; i < 8 && !session.Driver.Stopped; i++)
             {
                 int n = session.RenderSamplesWithMasterVolume(audio, 0, audio.Length);
-                if (i == 0) continue;               // the note's start is a step even for a constant
+                if (i == 0 && !all) continue;       // the note's start is a step even for a constant
                 for (int k = 2; k < n; k++) movement += Math.Abs(audio[k] - audio[k - 2]);
             }
             return movement;
