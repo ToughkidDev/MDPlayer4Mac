@@ -20,6 +20,7 @@ if(args.Length>0 && args[0]=="--chip-usage")
 ModernPlaybackTests.Run(Check,fixtures);
 MucoMsxEngineTests.Run(Check,fixtures);
 Scc5Tests.Run(Check,fixtures);
+Opl4SampleRamTests.Run(Check);
 MsxChipUsageTests.Run(Check,fixtures);
 CurrentCompatibilityTests.Run(Check,fixtures);
 var corpus=Directory.GetFiles(fixtures,"*.mub");

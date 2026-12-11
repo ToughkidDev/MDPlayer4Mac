@@ -1340,7 +1340,9 @@ namespace MDSound
             chip.clock = clock;
 
             ymf278b_load_rom(chip);
-            chip.RAMSize = 0x00080000;
+            // 2 MB of sample RAM after the 2 MB sample ROM: together the 4 MB that the chip's
+            // 22-bit sample address reaches. (It was 512 KB, so larger sample sets were cut off.)
+            chip.RAMSize = 0x00200000;
             chip.ram = new byte[chip.RAMSize];// (byte*)malloc(chip.RAMSize);
             ymf278b_clearRam(chip);
 
