@@ -712,10 +712,12 @@ namespace MDSound
                     // 12 bit
                     addr = (UInt32)(op.startaddr + ((op.pos / 2) * 3));
                     addrp = ymf278b_readMemAddr(chip, (Int32)addr);
+                    // the first sample's low 4 bits in the middle byte's low nibble, the second's
+                    // in its high nibble (as openMSX and ymfm read the chip's 12-bit waves)
                     if ((op.pos & 1) != 0)
-                        sample = (Int16)((addrp.Item1[addrp.Item2 + 2] << 8) | ((addrp.Item1[addrp.Item2 + 1] << 4) & 0xF0));
+                        sample = (Int16)((addrp.Item1[addrp.Item2 + 2] << 8) | (addrp.Item1[addrp.Item2 + 1] & 0xF0));
                     else
-                        sample = (Int16)((addrp.Item1[addrp.Item2 + 0] << 8) | (addrp.Item1[addrp.Item2 + 1] & 0xF0));
+                        sample = (Int16)((addrp.Item1[addrp.Item2 + 0] << 8) | ((addrp.Item1[addrp.Item2 + 1] << 4) & 0xF0));
                     break;
                 case 2:
                     // 16 bit
