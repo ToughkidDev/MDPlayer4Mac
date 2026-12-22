@@ -3115,14 +3115,9 @@ namespace mucomDotNET.Compiler
 
         public EnmFCOMPNextRtn SETTI2()
         {
-
-            if (work.latestNote != 1)
-            {
-                throw new MucException(
-                    msg.get("E0528")
-                    , mucInfo.row, mucInfo.col);
-            }
-
+            // MUC2MUB (the reference) takes ^ after a rest as MUCOM88 does: the tie mark and a note
+            // of the last note's pitch for the added length (r4^16 after e is r4 & e16). The upstream
+            // compiler refuses it with E0528.
             SETTI1();
             byte a = work.BEFTONE[0];
 

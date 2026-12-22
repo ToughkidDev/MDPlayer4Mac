@@ -20,6 +20,15 @@ internal static class MucoMsxParityTests
         check(looped.Length==649&&Hash(looped)=="80003bd953412a44b2760f97fa879ec669adfd2223158d940fd5f913cb06c4d6","A looped MSX chip row differs from MUC2MUB.");
         check(straight.Length==645&&Hash(straight)=="e2adab7aa5b224e15f5c3c8951c333ef5e7982c881eb78679bbc0e7e896cf68f","An MSX chip row without a loop differs from MUC2MUB.");
 
+        // ^ after a rest: MUC2MUB writes the rest, the tie mark and a note of the last note's pitch for
+        // the added length, on PSG, SSG and FM rows alike; the same bytes as r4&e16.
+        byte[] restPsg=Compile("MSXD t198 C96 P1 o4 l8 v12\nMSXD e4 r4^16 c4\n");
+        check(restPsg.Length==2355&&Hash(restPsg)=="cd271781fa43299e3e8ca467bc1997a0638f387fc203f41301339e9397895735","^ after a rest on a PSG row differs from MUC2MUB.");
+        check(restPsg.SequenceEqual(Compile("MSXD t198 C96 P1 o4 l8 v12\nMSXD e4 r4&e16 c4\n")),"^ after a rest is not the tied note of the last pitch.");
+        check(Hash(Compile("MSXD t198 C96 P1 o4 l8 v12\nMSXD r4^16 c4\n"))=="5b3e9c37e32b1d2980614b8ccd0bf9803fd7a69e91fe317c41dde5089697ff0c","^ after a rest with no note before differs from MUC2MUB.");
+        check(Hash(Compile("D t198 C96 o4 l8 v12\nD e4 r4^16 c4\n"))=="0a87d03d19f282fda81c1bf1e435e056caf9855e6f0b2d9709042f5886f2dfd1","^ after a rest on an SSG row differs from MUC2MUB.");
+        check(Hash(Compile("A t198 C96 o4 l8 v12\nA e4 r4^16 c4\n"))=="a2098c4ff80ac3aafa2beb5385012467fc00cca3757179f48e9882585c64fb94","^ after a rest on an FM row differs from MUC2MUB.");
+
         // MUCOM88's braced FM voice may end with its name in quotes.
         const string numbers="0,4, 31,0,0,15,0,30,0,1,0, 31,0,0,15,0,0,0,1,0, 31,0,0,15,0,30,0,1,0, 31,0,0,15,0,24,0,1,0";
         string rows="A t184 C240 @1 v12 o4 l4 c d\nMSXA C240 l4 ?IU0 v12 o4 c d\n";
