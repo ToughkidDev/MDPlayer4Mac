@@ -784,7 +784,14 @@ namespace MDPlayer.UI
 
         private Control BuildAboutPage()
         {
-            string version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.4";
+            // The release name (it may end in a letter, as 0.3.8c), else the assembly's numbers.
+            Assembly assembly = Assembly.GetExecutingAssembly();
+            string? releaseName = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            int buildInfo = releaseName?.IndexOf('+') ?? -1;
+            if (buildInfo >= 0) releaseName = releaseName![..buildInfo];
+            string version = !string.IsNullOrWhiteSpace(releaseName)
+                ? releaseName!
+                : assembly.GetName().Version?.ToString(3) ?? "0.1.4";
             var artwork = new Image
             {
                 Width = 115,

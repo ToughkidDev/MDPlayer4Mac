@@ -3,7 +3,9 @@ name: Release macOS app
 # A release is made in one of two ways:
 #  - a push to the MDPlayer4Mac branch whose MDPlayerUI.csproj version has release notes
 #    (macos/release-notes/vX.Y.Z.md) but no release yet: the "Prepare vX.Y.Z release"
-#    commit is what releases it, and the tag is made here, on the commit that was built;
+#    commit is what releases it, and the tag is made here, on the commit that was built.
+#    The version is <InformationalVersion> when the project has one (a release name that
+#    ends in a letter, as 0.3.8c), else <Version>;
 #  - a v* tag pushed by hand, as before.
 on:
   push:
@@ -39,7 +41,10 @@ jobs:
             echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          VERSION="$(sed -n 's:.*<Version>\([0-9][0-9.]*\)</Version>.*:\1:p' macos/MDPlayerUI/MDPlayerUI.csproj | head -n 1)"
+          VERSION="$(sed -n 's:.*<InformationalVersion>\([0-9][0-9.]*[a-z]*\)</InformationalVersion>.*:\1:p' macos/MDPlayerUI/MDPlayerUI.csproj | head -n 1)"
+          if [ -z "$VERSION" ]; then
+            VERSION="$(sed -n 's:.*<Version>\([0-9][0-9.]*\)</Version>.*:\1:p' macos/MDPlayerUI/MDPlayerUI.csproj | head -n 1)"
+          fi
           if [ -z "$VERSION" ]; then
             echo "No version found in macos/MDPlayerUI/MDPlayerUI.csproj: nothing to release."
             exit 0
@@ -85,15 +90,20 @@ jobs:
         run: dotnet run --project macos/MsxPlaybackTests/MsxPlaybackTests.csproj -c Release
 
       - name: Publish self-contained Apple Silicon build
-        run: >-
-          dotnet publish macos/MDPlayerUI/MDPlayerUI.csproj
-          --configuration Release
-          --runtime osx-arm64
-          --self-contained true
-          --property:PublishSingleFile=true
-          --property:DebugType=None
-          --property:Version=${TAG_NAME#v}
-          --output release/publish
+        run: |
+          # .NET takes only numbers as a Version: a release name that ends in a letter (0.3.8c)
+          # goes in as the informational version, and its numbers (0.3.8) as the Version.
+          NAME="${TAG_NAME#v}"
+          NUMBERS="$(printf '%s' "$NAME" | sed 's/[^0-9.].*$//')"
+          dotnet publish macos/MDPlayerUI/MDPlayerUI.csproj \
+            --configuration Release \
+            --runtime osx-arm64 \
+            --self-contained true \
+            --property:PublishSingleFile=true \
+            --property:DebugType=None \
+            --property:Version="$NUMBERS" \
+            --property:InformationalVersion="$NAME" \
+            --output release/publish
 
       - name: Create signed macOS app bundle
         run: |
