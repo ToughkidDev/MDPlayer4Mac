@@ -1,4 +1,19 @@
-# MDPlayer4Mac native core split (2026-10-26)
+# MUC and MUB playback on MDPlayer4Mac
+
+## v0.3.9 and MucoMSX v1.6.0
+
+Open a MUC with its companion banks in the same folder. The app compiles it
+in memory using the MucoMSX `MUC2MUB /P` conventions. All 1,598 sample objects
+matched the reference bytes. See the [repeatable comparison](../MucoNative/README.md#validation-boundary)
+and the [release notes](../release-notes/v0.3.9.md) for the test scope.
+
+For MUC and MUB, the default mixer follows MUCPlayground. The OPNA SSG starts
+at −6 dB. When OPNA is present in the mix, PSG, SCC/SCC+ and OPLL start at
+−10 dB. MSX-only songs keep the original levels. The saved balance uses zero
+for the default. Nonzero settings and live mixer overrides take precedence.
+
+## Native core split (2026-10-26)
+
 
 `macos/MucoNative` builds `MDPlayer.MucoNative.dll`, independently of the
 MSX toolchain and the MDPlayer UI/audio engine. The in-process C# compiler and

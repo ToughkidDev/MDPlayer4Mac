@@ -1165,6 +1165,13 @@ namespace mucomDotNET.Driver
 
             prcInstrumentGradation();
             prcLFO();
+            // MucoMSX PO_EffectsGeneral: MT routes the LFO to total level,
+            // but the slide still writes pitch, including its final tick.
+            bool slidePitch = work.pg.portaFlg && work.pg.tlLfoflg
+                && work.header.mupb != null && work.soundWork.currentChip == 0
+                && work.soundWork.PCMFLG == 0 && work.soundWork.SSGF1 == 0
+                && (CheckCh3SpecialMode() || work.pg.pageNo == work.cd.currentPageNo);
+            if (slidePitch && fnum != work.pg.fnum) LFOP6(work.pg.fnum);
             prcPortament();
 
             if ((work.soundWork.PCMFLG == 0 && fnum != work.pg.fnum)
@@ -1175,7 +1182,8 @@ namespace mucomDotNET.Driver
                 args.Add(work.pg.lfoDeltaWork);
                 MakeDummyCrntMmlDatum(enmMMLType.LFODelta, args);
 
-                prcWriteFnum();
+                if (slidePitch) LFOP5(work.pg.fnum, pitchOnly: true);
+                else prcWriteFnum();
             }
 
 
@@ -4296,9 +4304,11 @@ namespace mucomDotNET.Driver
 
         // ---	FOR FM LFO	---
 
-        public void LFOP5(int hl)
+        public void LFOP5(int hl) => LFOP5(hl, pitchOnly: false);
+
+        private void LFOP5(int hl, bool pitchOnly)
         {
-            if (work.pg.tlLfoflg)
+            if (work.pg.tlLfoflg && !pitchOnly)
             {
                 if (work.soundWork.currentChip == 4)
                 {

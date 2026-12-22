@@ -56,11 +56,35 @@ events: adapters must preserve them even when values repeat.
 
 ## Validation boundary
 
-The current compatibility baseline is MucoMSX 2026-11-18 (msPb0100–010A;
+The current compatibility baseline is MucoMSX v1.6.0 (msPb0100–010A,
 PN1–PN6, with PN5/PN6 both in 0109 or mixed 010A). The app's About page names
 this baseline separately from its published MDPlayer4Mac version.
 
-The synchronization campaign uses 743 supplied MUCs and two synthetic mixed
+The v1.6.0 check uses all 1,598 MUC files in
+[MUCOMSX Samples/Muc at 9e5e462](https://github.com/ToughkidDev/MUCOMSX/tree/9e5e462/Samples/Muc).
+Both the application compiler and the standalone native compiler match the
+MSX `MUC2MUB /P` output byte for byte (192 MUB8, 637 muPb, 769 msPb).
+The reference uses the same adjacent voice and PCM banks.
+
+To repeat the comparison, mirror the sample tree in a separate directory.
+Use each source's original basename with the extension `.MUB` for the MSX
+output. The command emits one JSON object per song, including the three
+SHA-256 hashes. A missing input, error or mismatch fails the check.
+
+```sh
+dotnet build macos/MsxPlaybackTests -c Release
+dotnet run --project macos/MsxPlaybackTests -c Release --no-build -- --mub-parity /path/to/Samples/Muc /path/to/msx-mubs > parity.jsonl
+```
+
+The FM3 directory, initial tempo and loop offsets follow MUC2MUB. A
+portamento length after the braces works within a macro. Ties to the
+starting note merge when the next note follows directly. If MT remains
+active at a loop boundary, the LFO still changes total level while the
+slide writes pitch. Packed scores retain PCM and descriptive tags. A
+leading SSG tempo in classic mode can share the header timer. Extended
+commands and explicit register writes retain their timed events.
+
+An earlier synchronization campaign used 743 supplied MUCs and two synthetic mixed
 controls. It checks compiler bytes, ordered chip events, natural end or an
 explicit 6,000-tick bound, including gates, shape restarts and the independent
 fifth SCC+ wave. Engine tests cover mixed playback, old MUC/MUB compatibility,

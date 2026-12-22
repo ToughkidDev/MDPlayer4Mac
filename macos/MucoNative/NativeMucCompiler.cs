@@ -37,7 +37,7 @@ public static class NativeMucCompiler
                 // its OPNA rows keep the macro nesting limit.
                 refused = MucoMsxSourceRules.CheckSourceWindow(source) ?? MucoMsxSourceRules.CheckMacroDepth(source);
                 if (refused != null) throw new FormatException(refused);
-                return WithPcmRules(source, asset, files => PackedMubContainer.Compile(score,files,sourcePath));
+                return WithPcmRules(source, asset, files => PackedMubContainer.Compile(score, files, source));
             }
         }
         // Like muc2mub's legacy-grammar preflight: not for packed (MSX grammar) scores.

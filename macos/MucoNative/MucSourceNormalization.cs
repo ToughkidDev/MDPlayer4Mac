@@ -50,20 +50,36 @@ public static class MucSourceNormalization
         // compiler rejects with E0100 because the trailing number is left over. Rewrite
         // that form in memory only (the user's MUC file is never changed) by moving the
         // length next to the first note. The line keeps its byte length, so compiler error
-        // columns stay correct. Comment (;) and tag (#) lines and Shift-JIS double-byte
+        // columns stay correct. Comments, metadata, quoted names and Shift-JIS double-byte
         // characters are left untouched; a portamento that already has a length on its
         // first note is left as written.
         public static void MovePortamentoLengths(byte[] line)
         {
-            int first = 0;
-            while (first < line.Length && (line[first] == (byte)' ' || line[first] == (byte)'\t')) first++;
-            if (first >= line.Length || line[first] == (byte)';' || line[first] == (byte)'#') return;
+            int first = SkipBlanks(line, 0);
+            // A macro is executable music inside an outer pair of braces. Skip
+            // just its introducer, so a length belongs to the inner slide and
+            // cannot become the default for subsequent notes.
+            if (first < line.Length && line[first] == '#')
+            {
+                if (first != 0) return;
+                first = SkipBlanks(line, first + 1);
+                if (first >= line.Length || line[first] != '*') return;
+                first = SkipBlanks(line, first + 1);
+                int id = first;
+                while (first < line.Length && line[first] >= '0' && line[first] <= '9') first++;
+                if (first == id) return;
+                first = SkipBlanks(line, first);
+                if (first >= line.Length || line[first++] != '{') return;
+            }
 
+            bool quoted = false;
             for (int i = first; i < line.Length; i++)
             {
                 byte b = line[i];
-                if (b == (byte)';') return;
                 if ((b >= 0x81 && b <= 0x9f) || (b >= 0xe0 && b <= 0xfc)) { i++; continue; }
+                if (b == '"') { quoted = !quoted; continue; }
+                if (quoted) continue;
+                if (b == ';') return;
                 if (b != (byte)'{') continue;
 
                 int noteEnd = SkipNote(line, i + 1);
@@ -90,6 +106,12 @@ public static class MucSourceNormalization
                 gap.CopyTo(line, w);
                 i = lengthEnd - 1;
             }
+        }
+
+        private static int SkipBlanks(byte[] line, int index)
+        {
+            while (index < line.Length && (line[index] == ' ' || line[index] == '\t')) index++;
+            return index;
         }
 
         // A MUCOM note: c d e f g a b, optionally followed by one + or -. Returns the index

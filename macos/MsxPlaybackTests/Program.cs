@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 
 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+if(args.Length==3 && args[0]=="--mub-parity"){Environment.ExitCode=MubParity.Run(args[1],args[2]);return;}
 if(args.Length==4 && args[0]=="--trace"){Environment.ExitCode=TraceProbe.Run(args[1],args[2],int.Parse(args[3]));return;}
 if(args.Length==3 && args[0]=="--features"){Environment.ExitCode=FeatureCompatibilityTests.Run(args[1],args[2]);return;}
 if(args.Length==3 && args[0]=="--album"){Environment.ExitCode=AlbumPlaybackTests.Run(args[1],args[2]);return;}
@@ -30,6 +31,27 @@ foreach(string path in corpus)
     byte[] data=File.ReadAllBytes(path);
     var session=MusicEngine.Load(data,path);
     Check(session!=null,"Load failed: "+path);
+    if (Path.GetFileName(path) is "mixed-pages.mub" or "native-raw2-mixed.mub")
+    {
+        bool withOpna = Path.GetFileName(path) == "mixed-pages.mub";
+        var slots = session.ChipVolumeSlots;
+        foreach (var type in new[] { MDSound.MDSound.enmInstrumentType.YM2413emu,
+            MDSound.MDSound.enmInstrumentType.AY8910, MDSound.MDSound.enmInstrumentType.K051649 })
+        {
+            var slot = slots.Single(s => s.Key == new ChipVolumeKey(type, 0));
+            Check(slot.Volume == (withOpna ? -20 : 0) && slot.DefaultVolume == slot.Volume,
+                $"MSX balance for {type} with OPNA={withOpna}");
+        }
+        if (withOpna)
+        {
+            var ssg = new ChipVolumeKey(MDSound.MDSound.enmInstrumentType.YM2608, 0, ChipVolumeComponent.Ssg);
+            Check(session.GetChipVolume(ssg) == -12, "Wrong OPNA SSG balance");
+            session.SetChipVolume(ssg, 0, persist: false);
+            Check(session.GetChipVolume(ssg) == 0, "Explicit SSG gain ignored");
+            session.ResetVolumesToDefaults();
+            Check(session.GetChipVolume(ssg) == -12, "Reset did not restore OPNA SSG balance");
+        }
+    }
     if(session.ChipClocks.TryGetValue(MDSound.MDSound.enmInstrumentType.AY8910,out uint psgClock))
         Check(psgClock==1_789_773 / 2,"Native AY core clock differs from the VGM/MSX half-clock convention");
     short[] samples=new short[4096];long energy=0,frames=0;int peak=0;

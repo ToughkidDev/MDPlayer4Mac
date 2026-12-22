@@ -1,20 +1,23 @@
 using System.Buffers.Binary;
 using System.Text;
+using mucomDotNET.Common;
+using mucomDotNET.Driver;
+using musicDriverInterface;
 
 namespace MDPlayer.MucoNative;
 
 // Writes MUB files in the exact layout of the MucoMSX toolchain (muc2mub), the
-// reference for MUC output, from the one-OPNA MUB8 that the upstream compiler made.
+// reference for MUC output, from the upstream compiler's MUB8 or paged score.
 //
 //  * Classic score: MUB8 with jump line 0, the DATA block's final SSG-count byte
 //    (00), and MucoMSX's tag block.
 //  * A score without any t/T command gets MucoMSX's default Timer-B value, 225
 //    (the header tempo of a MUB8, the FA 26 n at the head of part A of a muPb).
 //  * Extended score: muPb0100 with five chip descriptors and 55 parts of which the
-//    first OPNA's 11 parts carry data. Each part is one page, or ten pages (page 0
-//    holds the data) when the classic-layout DATA would pass 60,000 bytes, where
-//    MucoMSX retries in its wide format. The first tempo is placed at the head of
-//    part A (FA 26 n) unless part A already starts with it. Voices are instrument 0
+//    first OPNA's 11 parts carry data. Numbered FM3 pages select 20 pages,
+//    other numbered parts or a DATA size over 60,000 bytes select 110.
+//    The wide layout always supplies a Timer B prefix. Smaller layouts
+//    reuse the identical first write if present. Voices are instrument 0
 //    and the ADPCM data (possibly empty) is PCM 0.
 //
 // The tag block is the '#' rows of the source's whole header, each ending in CRLF
@@ -39,9 +42,9 @@ public static class MucoMsxMubWriter
     {
         var chips = new List<byte>();
         (int identify, int clock)[] defs = { (72, 7_987_200), (72, 7_987_200), (76, 8_000_000), (76, 8_000_000), (48, 3_579_545) };
+        Span<byte> head = stackalloc byte[22];
         for (int i = 0; i < defs.Length; i++)
         {
-            Span<byte> head = stackalloc byte[22];
             BinaryPrimitives.WriteUInt16LittleEndian(head, (ushort)i);
             BinaryPrimitives.WriteInt32LittleEndian(head[2..], defs[i].identify);
             BinaryPrimitives.WriteInt32LittleEndian(head[6..], defs[i].clock);
@@ -157,10 +160,6 @@ public static class MucoMsxMubWriter
             }
             pages.Add((bytes, loop));
         }
-        byte tempo = data[5];
-        var a0 = pages[0];
-        if (!(a0.bytes.Length >= 3 && a0.bytes[0] == 0xfa && a0.bytes[1] == 0x26 && a0.bytes[2] == tempo))
-            pages[0] = (new byte[] { 0xfa, 0x26, tempo }.Concat(a0.bytes).ToArray(), a0.loop >= 0 ? a0.loop + 3 : -1);
         byte[] instrument = data.AsSpan((int)voices).ToArray();
 
         int perPart = data.Length + 1 > LegacyDataLimit ? 10 : 1;
@@ -170,6 +169,78 @@ public static class MucoMsxMubWriter
             all.Add(page);
             for (int i = 1; i < perPart; i++) all.Add((new byte[] { 0 }, -1));
         }
+        byte[] counts = new byte[55];
+        Array.Fill(counts, (byte)perPart, 0, 11);
+        return WriteExtended(all, counts, data[5], instrument, pcm, source);
+    }
+
+    // AUX_IMPL_PREFIX in MUC2MUB counts an explicit page zero too. One
+    // C-number requests the 20-page directory. Any other numbered primary
+    // part requests 110 pages, even when the selected page is empty.
+    private static byte[] PageCounts(byte[] source)
+    {
+        byte[] counts = new byte[55];
+        Array.Fill(counts, (byte)1, 0, 11);
+        for (int start = 0, end; start < source.Length; start = end + 1)
+        {
+            end = start;
+            while (end < source.Length && source[end] != '\r' && source[end] != '\n') end++;
+            bool fm3 = false, wide = false;
+            int p = start;
+            while (p < end && source[p] >= 'A' && source[p] <= 'K')
+            {
+                byte part = source[p++];
+                if (p >= end || source[p] < '0' || source[p] > '9') continue;
+                if (part == 'C') fm3 = true;
+                else wide = true;
+                while (p < end && source[p] >= '0' && source[p] <= '9') p++;
+            }
+            if (p == end || (source[p] != ' ' && source[p] != '\t')) continue;
+            if (wide)
+            {
+                Array.Fill(counts, (byte)10, 0, 11);
+                break;
+            }
+            if (fm3) counts[2] = 10;
+        }
+        return counts;
+    }
+
+    // Only compact the upstream five-group, 550-page layout when all
+    // omitted pages really are empty. Never lose an extra chip, bank or loop.
+    internal static byte[] Paged(MmlDatum[] output, byte[] source, int tempo)
+    {
+        var header = new MUBHeader(output, myEncoding.Default);
+        var info = header.mupb;
+        if (info == null || info.usePageCount != 550 || info.usePartCount != 55 ||
+            info.useChipCount != 5 || info.parts.Any(part => part.pageCount != 10) ||
+            info.instruments.Length > 1 || info.pcms.Length > 1 || header.jumpcount != 0 ||
+            (info.pcms.Length == 1 && info.chips[0].pcmNumber.Length == 0)) return null;
+
+        var counts = PageCounts(source);
+        var pages = new List<(byte[] bytes, int loop)>();
+        for (int i = 0; i < info.pages.Length; i++)
+        {
+            var page = info.pages[i];
+            if (i % 10 < counts[i / 10])
+                pages.Add((page.data.Select(d => (byte)d.dat).ToArray(), page.loopPoint));
+            else if (page.length != 1 || page.data[0].dat != 0 || page.loopPoint != -1)
+                return null;
+        }
+        byte[] voices = info.instruments.FirstOrDefault()?.data;
+        if (voices == null || voices.Length == 0) voices = new byte[] { 0 };
+        byte[] pcm = info.pcms.FirstOrDefault()?.data ?? Array.Empty<byte>();
+        return WriteExtended(pages, counts, tempo < 0 ? DefaultTempo : (byte)tempo, voices, pcm, source);
+    }
+
+    private static byte[] WriteExtended(List<(byte[] bytes, int loop)> all, byte[] counts,
+        byte tempo, byte[] instrument, byte[] pcm, byte[] source)
+    {
+        // MPB_SELECT_TEMPO keeps the independent prefix on a wide score.
+        var a0 = all[0];
+        byte[] prefix = { 0xfa, 0x26, tempo };
+        if (counts[0] == 10 || !a0.bytes.AsSpan().StartsWith(prefix))
+            all[0] = (prefix.Concat(a0.bytes).ToArray(), a0.loop >= 0 ? a0.loop + 3 : -1);
         byte[] tags = ExtendedTags(source);
 
         var header = new List<byte>();
@@ -181,7 +252,7 @@ public static class MucoMsxMubWriter
         int tagFields = header.Count;
         U32(0); U32(0); U32(0); U32(0);                 // tag offset/size, jump count, jump line
         header.AddRange(Chips);
-        for (int p = 0; p < 55; p++) header.Add((byte)(p < 11 ? perPart : 0));
+        header.AddRange(counts);
         foreach (var page in all) { U32(page.bytes.Length); U32(page.loop); }
         U32(instrument.Length); U32(pcm.Length);
         long tagOffset = header.Count + all.Sum(x => (long)x.bytes.Length) + instrument.Length + pcm.Length;

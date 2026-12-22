@@ -70,6 +70,28 @@ internal static class MucoMsxEngineTests
             "FM portamento from a detuned c: " + string.Join(" ", porta));
         Console.WriteLine("PASS MucoMSX engine: FM LFO and portamento at the octave edge");
 
+        // Reproduce the second pass of "Is This What You Desired?" with MT
+        // already active. After the two-tick c and the initial slide position,
+        // each of the remaining 37 steps must go to pitch, including the last.
+        const string mtSlide = "#driver mucomDotNET\nA C128 q0 t197 vm2 v121 p3 D0 o2 MT10,22 c%2&{cf}%38&f%106\n";
+        var slide = Play(check, fixtures, mtSlide, 40);
+        int[] lowBytes = { 32, 37, 42, 47, 52, 57, 62, 67, 72, 77, 82, 87, 92, 97, 102,
+            108, 113, 119, 124, 129, 135, 140, 146, 151, 157, 163, 169, 175, 180, 186, 192, 198, 204, 210, 216, 222, 228 };
+        for (int i = 0; i < lowBytes.Length; i++)
+        {
+            var step = slide[i + 3].Where(w => w.Port == 0 && w.Address is 0xa4 or 0xa0 or 0x48 or 0x4c);
+            check(step.SequenceEqual(new[] { new Write(0, 0xa4, 0), new Write(0, 0xa0, lowBytes[i]) }),
+                $"MT slide step {i + 1} expected pitch {lowBytes[i]}, got {string.Join(", ", step)}");
+        }
+        // A real LFO step still has to reach the two selected TL slots first.
+        // Finishing the slide must not clear MT for the next note.
+        var combined = Play(check, fixtures, mtSlide.Replace("MT10,22", "MT10,22 M0,1,1,30"), 42);
+        int[] Registers(int tick) => combined[tick].Where(w => w.Port == 0 && w.Address is 0xa4 or 0xa0 or 0x48 or 0x4c)
+            .Select(w => w.Address).ToArray();
+        check(Registers(3).SequenceEqual(new[] { 0x48, 0x4c, 0xa4, 0xa0 }), "MT LFO and slide writes lost or out of order.");
+        check(Registers(41).SequenceEqual(new[] { 0x48, 0x4c }), "Slide cleared MT on the following note.");
+        Console.WriteLine("PASS MucoMSX engine: 37 FM slide steps with MT enabled");
+
         // v between tied notes: the SCC takes the new volume on the tick of the command
         // (tick 32, where the second quarter note starts), the OPNA SSG one tick later.
         const string tied = "E255,0,0,255,0,255 q0 o4 v9 c4&v4c4\n";

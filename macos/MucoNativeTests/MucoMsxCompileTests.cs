@@ -20,6 +20,22 @@ internal static class MucoMsxCompileTests
         check(HasText(Compile("A t200 o4 {cg}4\n"),"#driver mucomDotNET"),"Pitched portamento is not mucomDotNET mode.");
         check(HasText(Compile("A0 t200 o4 c4\n"),"#driver mucomDotNET"),"Page digit is not mucomDotNET mode.");
 
+        // The directory depends on declared pages, including page zero.
+        byte[] fm3 = Compile("A t197 L c4\nC0 o4 c4\nC1 o4 d4\n");
+        check(BitConverter.ToUInt16(fm3,12)==20 && fm3[163]==1 && fm3[165]==10,"FM3 page directory");
+        check(fm3.AsSpan(386,3).SequenceEqual(new byte[]{0xfa,0x26,197}) && fm3[389]!=0xfa,"Duplicate compact Timer B prefix");
+        byte[] wide = Compile("A0 t197 L c4\nC0 c4\n");
+        check(BitConverter.ToUInt16(wide,12)==110 && wide[163]==10,"A0 must use the wide directory");
+        check(wide.AsSpan(1106,6).SequenceEqual(new byte[]{0xfa,0x26,197,0xfa,0x26,197}),"Wide Timer B prefix");
+        check(BitConverter.ToUInt16(Compile("A0 c4\nL c4\n"),12)==550,"Second OPNA lost in repacking");
+        const string slides = "#driver mucomDotNET\nA ; header ends\n#*1{{g+f}%3&{fc}%5d}\n#*2{*1 e}\nD C128 t197 l16 o4 *2 g4\n";
+        check(Same(slides,slides.Replace("{g+f}%3&{fc}%5","{g+%3f}&{f%5c}")),"Slide lengths inside nested macros");
+        const string header = "#*1{{cf}%3d}\n";
+        check(HasText(Compile("#driver mucomDotNET\n"+header+"A t197 l16 o4 *1\n"),"#*1{{cf}%3d}\r\n"),"Saved macro text changed during normalization");
+        byte[] quoted = Encoding.ASCII.GetBytes("#*1{@\"{ab}4\" {cd}%3v10} ; {ef}%4");
+        MucSourceNormalization.MovePortamentoLengths(quoted);
+        check(Encoding.ASCII.GetString(quoted)=="#*1{@\"{ab}4\" {c%3d}v10} ; {ef}%4","Quoted names and comments in macros");
+
         // Column-1 rule: an indented track label is not a track row and is ignored;
         // an indented header comment does not become music.
         check(Same("A t200 o4 c4\n G o4 c4\n","A t200 o4 c4\n"),"Indented track row was compiled.");
@@ -35,10 +51,11 @@ internal static class MucoMsxCompileTests
         check(Same("A t200 o4 c4&\nA c4\n","A t200 o4 c4&c4\n"),"Tie across rows was not merged.");
         check(!Same("A t200 o4 c4&l4c\n","A t200 o4 c4&c4\n"),"Tie through a command was merged.");
         check(Same("A t200 o4 c4&%32c\n","A t200 o4 c4&c4\n"),"Direct count % ended the tie.");
-        // The note a slide plays is not one a tied note is joined to: "{ff+}%3&f%9" keeps
-        // the slide, the FD and the tied note, as it does with a command in between.
-        check(Same("A t200 o4 {ff+}%3&f%9\n","A t200 o4 {ff+}%3&o4f%9\n"),"A note tied on to a slide's first note was joined to the slide.");
-        check(Compile("A t200 o4 {ff+}%3&f%9\n").AsSpan().IndexOf(new byte[]{0xff,0xf9,0x35,0x36,3,0,3,0x35,0xfd,9,0x35})>=0,"A slide tied on to its first note is not written as it reads.");
+        // MUC2MUB 1.6.0 keeps the three-tick slide but combines the note
+        // lengths for a direct tie to its starting pitch. An intervening
+        // command or a different pitch still needs a separate FD event.
+        check(Compile("A t200 o4 {ff+}%3&f%9\n").AsSpan().IndexOf(new byte[]{0xff,0xf9,0x35,0x36,3,0,12,0x35})>=0,"A direct tie to the starting pitch did not merge.");
+        check(Compile("A t200 o4 {ff+}%3&o4f%9\n").AsSpan().IndexOf(new byte[]{0xff,0xf9,0x35,0x36,3,0,3,0x35,0xfd,9,0x35})>=0,"An octave command must prevent tie merging.");
         check(Compile("A t200 o4 {ff+}%3&f+%9\n").AsSpan().IndexOf(new byte[]{0xff,0xf9,0x35,0x36,3,0,3,0x35,0xfd,9,0x36})>=0,"A slide tied on to its last note changed.");
         // MucoMSX layout: classic MUB8 keeps jump line 0, the final SSG-count byte and
         // MucoMSX's tag block; an extended score is muPb0100 with the tempo at A's head.

@@ -220,13 +220,22 @@ namespace MDPlayer
                     int initialVolume = isWholeChip
                         ? c.Volume
                         : MusicEngineSession.GetPersistedComponentVolume(setting, key);
+                    int defaultVolume = isWholeChip ? c.Volume : 0;
+                    // Match MUCPlayground's YM2608 SSG balance (-6 dB). The saved
+                    // balance uses 0 for stock gain. Keep nonzero settings and let
+                    // the UI apply explicit overrides, including 0, after Load.
+                    if (format is EnmFileFormat.MUC or EnmFileFormat.MUB
+                        && key.Type == MDSound.MDSound.enmInstrumentType.YM2608
+                        && key.Component == ChipVolumeComponent.Ssg)
+                    {
+                        defaultVolume = -12;
+                        if (initialVolume == 0) initialVolume = defaultVolume;
+                    }
                     chipVolumeSlots.Add(new ChipVolumeSlot
                     {
                         Key = key,
                         Volume = initialVolume,
-                        // Sequence formats do not carry VGM volume tags. Component gains
-                        // therefore reset to their canonical 0 dB default as well.
-                        DefaultVolume = isWholeChip ? c.Volume : 0,
+                        DefaultVolume = defaultVolume,
                     });
 
                     if (!isWholeChip)
@@ -350,12 +359,15 @@ namespace MDPlayer
             if (used[4]) { chips.Add(MakeYM2151(setting, Driver.MUCOM.MucomDotNET.GetOpmClock(buf))); names.Add("YM2151"); }
             if (msx != null)
             {
+                // The MSX chips sit 10 dB below stock gain only when OPNA
+                // is also audible. A timer-only OPNA page does not qualify.
+                int MsxLevel(int saved) => used[0] && saved == 0 ? -20 : saved;
                 if (msx.UsesOpll)
                 {
                     MDSound.emu2413 opll = new();
                     chips.Add(new() {type=MDSound.MDSound.enmInstrumentType.YM2413emu,ID=0,Instrument=opll,
                         Update=opll.Update,Start=opll.Start,Stop=opll.Stop,Reset=opll.Reset,SamplingRate=sampleRate,
-                        Volume=setting.balance.YM2413Volume,Clock=3_579_545});names.Add("YM2413 (MSX-MUSIC)");
+                        Volume=MsxLevel(setting.balance.YM2413Volume),Clock=3_579_545});names.Add("YM2413 (MSX-MUSIC)");
                 }
                 if (msx.UsesPsg)
                 {
@@ -363,14 +375,14 @@ namespace MDPlayer
                     chips.Add(new() {type=MDSound.MDSound.enmInstrumentType.AY8910,ID=0,Instrument=ay,
                         Update=ay.Update,Start=ay.Start,Stop=ay.Stop,Reset=ay.Reset,SamplingRate=sampleRate,
                         // fmgen AY expects half the physical clock, as in VGM and MGSDRV.
-                        Volume=setting.balance.AY8910Volume,Clock=1_789_773 / 2});names.Add("AY8910 (MSX PSG)");
+                        Volume=MsxLevel(setting.balance.AY8910Volume),Clock=1_789_773 / 2});names.Add("AY8910 (MSX PSG)");
                 }
                 if (msx.UsesScc)
                 {
                     MDSound.K051649 scc = new();
                     chips.Add(new() {type=MDSound.MDSound.enmInstrumentType.K051649,ID=0,Instrument=scc,
                         Update=scc.Update,Start=scc.Start,Stop=scc.Stop,Reset=scc.Reset,SamplingRate=sampleRate,
-                        Volume=setting.balance.K051649Volume,Clock=1_789_773});names.Add(msx.UsesSccPlus ? (msx.SccSsg ? "K052539 (SCC+ SSG)" : "K052539 (SCC+)") : "K051649 (SCC)");
+                        Volume=MsxLevel(setting.balance.K051649Volume),Clock=1_789_773});names.Add(msx.UsesSccPlus ? (msx.SccSsg ? "K052539 (SCC+ SSG)" : "K052539 (SCC+)") : "K051649 (SCC)");
                 }
             }
             // A valid control/rest-only msPb score still needs a render clock.

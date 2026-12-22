@@ -83,7 +83,7 @@ public static class MucomCompileMode
         {
             int[] classicTempo = { -1 };
             byte[] classic = mucomDotNET.Compiler.Muc88.CaptureTempo(classicTempo,
-                () => CompileOnce(ClassicTag.Concat(normalized).ToArray(), asset, out _));
+                () => CompileOnce(ClassicTag.Concat(normalized).ToArray(), asset, out _, out _));
             // MucoMSX leaves the classic layout once DATA passes its legacy limit
             // and recompiles in its extended (wide) format; do the same.
             if (classic != null && !(MucoMsxMubWriter.IsMub8(classic) && MucoMsxMubWriter.ExceedsLegacyData(classic)))
@@ -93,24 +93,29 @@ public static class MucomCompileMode
             }
         }
         // Extended (mucomDotNET-mode) scores: MucoMSX always writes them as muPb.
-        // A score the upstream compiler itself writes in its paged format (pages,
-        // parts beyond K) keeps that format.
+        // Preserve the compiler's page data until we know whether the target
+        // can use the single-OPNA directory. Multi-chip scores keep their layout.
         string message = string.Empty;
         int[] tempo = { -1 };
-        byte[] result = mucomDotNET.Compiler.Muc88.CompileMucoMsxExtended(() => CompileOnce(normalized, asset, out message), tempo);
+        MmlDatum[] pages = null;
+        byte[] result = mucomDotNET.Compiler.Muc88.CompileMucoMsxExtended(
+            () => CompileOnce(normalized, asset, out message, out pages), tempo);
         error = message;
-        return MucoMsxMubWriter.IsMub8(result) ? MucoMsxMubWriter.Extended(result, source, tempo[0] < 0) : result;
+        if (MucoMsxMubWriter.IsMub8(result)) return MucoMsxMubWriter.Extended(result, source, tempo[0] < 0);
+        if (result == null || !result.AsSpan().StartsWith("muPb0100"u8)) return result;
+        return MucoMsxMubWriter.Paged(pages, source, tempo[0]) ?? result;
     }
 
-    private static byte[] CompileOnce(byte[] source, Func<string, Stream> asset, out string error)
+    private static byte[] CompileOnce(byte[] source, Func<string, Stream> asset, out string error, out MmlDatum[] output)
     {
+        output = null;
         error = string.Empty;
         try
         {
             var compiler = new mucomDotNET.Compiler.Compiler();
             compiler.Init();
             using MemoryStream input = new(source, writable: false);
-            MmlDatum[] output = compiler.Compile(input, name => asset?.Invoke(name));
+            output = compiler.Compile(input, name => asset?.Invoke(name));
             var info = compiler.GetCompilerInfo();
             if (output == null || info?.errorList?.Count > 0)
             {
