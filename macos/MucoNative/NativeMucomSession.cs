@@ -23,7 +23,18 @@ public sealed class NativeMucomSession : IDisposable
     public string Error { get; private set; } = "";
     public long Samples { get; private set; }
     public int Status => disposed ? 0 : packed!=null ? (packed.Ended && (!Profile.HasOpnaSequence || Sequencer.GetStatus()<1)?0:1) : Sequencer.GetStatus();
-    public long LoopCounter => packed!=null ? (Profile.HasOpnaSequence && Sequencer.GetStatus()>0?Math.Min(packed.LoopCounter,Math.Max(0,Sequencer.GetNowLoopCounter())):packed.LoopCounter) : Math.Max(0, Sequencer.GetNowLoopCounter());
+    public long LoopCounter
+    {
+        get
+        {
+            // An ended one-shot route no longer participates in the MSX
+            // pass count. A still-playing one-shot must hold the count at 0.
+            if (packed == null) return Math.Max(0, Sequencer.GetNowLoopCounter());
+            if (!Profile.HasOpnaSequence || Sequencer.GetStatus() < 1) return packed.LoopCounter;
+            long opna = Math.Max(0, Sequencer.GetNowLoopCounter());
+            return packed.Ended ? opna : Math.Min(opna, packed.LoopCounter);
+        }
+    }
     // The compatibility driver is managed C#. It is not an MSX CPU host.
     // Kept internal for the existing reference-trace harness during migration.
     internal mucomDotNET.Driver.Driver Sequencer { get; }
@@ -57,14 +68,21 @@ public sealed class NativeMucomSession : IDisposable
                 Tuple.Create("",8_000_000), Tuple.Create("",8_000_000),Tuple.Create("",3_579_545)});
             Sequencer.ConfigureMsx(Profile.IsPacked?(byte)0:Profile.Capabilities,mapper.Upload,Profile.RawFlags.HasValue || Profile.IsPacked,mapper.WriteSccNative);
             if(Profile.IsPacked)
-            {
-                packedThreshold=mucomDotNET.Driver.MsxRawTimer.TickSamples(Profile.PackedTimer);
-                packed=new PackedMusicPlayer(Profile.Packed,write,b=>{packedThreshold=mucomDotNET.Driver.MsxRawTimer.TickSamples(b);if(Profile.HasOpnaSequence)Sequencer.SetMsxTimerB(b);});
-            }
+                packed=new PackedMusicPlayer(Profile.Packed,write,SetPackedTimer);
             else mapper.Start(Profile.NativeGroup,Profile.SccSsg,Profile.RawFlags,Profile.DedicatedScc);
             Sequencer.MusicSTART(0);
+            // MusicSTART initializes the OPNA clock to t200. Restore the
+            // tempo from the retired typed page before either score starts.
+            // An explicit tempo on the first or any later tick still wins.
+            if (Profile.IsPacked) SetPackedTimer(Profile.PackedTimer);
         }
         catch { Silence(); disposed=true; throw; }
+    }
+
+    private void SetPackedTimer(int value)
+    {
+        packedThreshold = mucomDotNET.Driver.MsxRawTimer.TickSamples(value);
+        if (Profile.HasOpnaSequence) Sequencer.SetMsxTimerB(value);
     }
 
     private void Emit(NativeChip chip, int port, int address, int value)

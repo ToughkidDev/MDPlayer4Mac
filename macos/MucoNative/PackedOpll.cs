@@ -124,7 +124,7 @@ internal sealed partial class PackedMusicPlayer
             case 0xfb:case 0xfc:
                 int total=score.Read(ref p),target=score.ReadWord(ref p),counter=op==0xfb?5:6;int count=B(c.W[counter]+1);c.W[counter]=count==total?(byte)0:B(count);if(count!=total){score.CodePointer(target);p=target;}return;
             case 0xfd:
-                int jump=score.ReadWord(ref p);score.CodePointer(jump);if(jump<start)c.Loops++;p=jump;return;
+                int jump=score.ReadWord(ref p);score.CodePointer(jump);TrackJump(c,start,jump);p=jump;return;
             case 0xfe:
                 int type=score.Read(ref p);if(type==0){c.W[31]=c.W[42]=c.W[43]=0;return;}if(type!=1&&(type!=64||c.Index!=14))throw new FormatException("OPLL type must be 1, or 64 on MSXG.");
                 if(type==64)SetupOpllRhythm();int old=c.W[31];c.W[31]=B(type);

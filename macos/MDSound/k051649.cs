@@ -32,7 +32,8 @@ namespace MDSound
                 }
             }
 
-            UInt32 sampRate = (UInt32)device_start_k051649(ChipID, (Int32)clock);
+            bool exactClock = Option is { Length: > 0 } && Option[0] is "mucom-exact-clock";
+            UInt32 sampRate = (UInt32)device_start_k051649(ChipID, (Int32)clock, exactClock);
             //int flags = 1;
             //if (Option != null && Option.Length > 0) flags = (int)(byte)Option[0];
             //k054539_init_flags(ChipID, flags);
@@ -93,6 +94,7 @@ namespace MDSound
         public class k051649_sound_channel
         {
             public UInt64 counter;
+            internal long clockRemainder;
             public Int32 frequency;
             public Int32 volume;
             public Int32 key;
@@ -103,6 +105,7 @@ namespace MDSound
         public class k051649_state
         {
             public k051649_sound_channel[] channel_list = new k051649_sound_channel[5];
+            internal bool exactClock;
 
             /* global sound parameters */
             //sound_stream * stream;
@@ -190,7 +193,9 @@ namespace MDSound
                     Int32 c = (Int32)voice[j].counter;
                     /* Amuse source:  Cab suggests this method gives greater resolution */
                     /* Sean Young 20010417: the formula is really: f = clock/(16*(f+1))*/
-                    Int32 step = (Int32)(((Int64)info.mclock * (1 << FREQ_BITS)) / (float)((voice[j].frequency + 1) * 16 * (info.rate / 32)) + 0.5);
+                    Int32 step = info.exactClock ? 0 :
+                        (Int32)(((Int64)info.mclock * (1 << FREQ_BITS)) / (float)((voice[j].frequency + 1) * 16 * (info.rate / 32)) + 0.5);
+                    long divisor = (long)(voice[j].frequency + 1) * info.rate;
 
                     mix = info.mixer_buffer;
                     ptr_mix = 0;
@@ -200,6 +205,15 @@ namespace MDSound
                     {
                         Int32 offs;
 
+                        if (info.exactClock)
+                        {
+                            // 32 wave positions per cycle. Keep the remainder of
+                            // 2 * clock / (rate * (period + 1)) in 16.16 units,
+                            // so neither the sample rate nor the step is rounded.
+                            long phase = voice[j].clockRemainder + ((long)info.mclock << (FREQ_BITS + 1));
+                            step = (int)(phase / divisor);
+                            voice[j].clockRemainder = phase - (long)step * divisor;
+                        }
                         c += step;
                         offs = (c >> FREQ_BITS) & 0x1f;
                         mix[ptr_mix++] += (Int16)((w[offs] * v) >> 3);
@@ -221,7 +235,7 @@ namespace MDSound
         }
 
         //static DEVICE_START( k051649 )
-        private Int32 device_start_k051649(byte ChipID, Int32 clock)
+        private Int32 device_start_k051649(byte ChipID, Int32 clock, bool exactClock = false)
         {
             //k051649_state *info = get_safe_token(device);
             k051649_state info;
@@ -237,6 +251,7 @@ namespace MDSound
             //info->mclock = device->clock();
             info.mclock = clock & 0x7FFFFFFF;
             info.rate = info.mclock / 16;
+            info.exactClock = exactClock;
 
             /* allocate a buffer to mix into - 1 second's worth should be more than enough */
             //info->mixer_buffer = auto_alloc_array(device->machine, short, 2 * info->rate);
@@ -247,7 +262,10 @@ namespace MDSound
             make_mixer_table(info, 5);
 
             for (CurChn = 0; CurChn < 5; CurChn++)
+            {
                 info.channel_list[CurChn].Muted = 0x00;
+                info.channel_list[CurChn].clockRemainder = 0;
+            }
 
             return info.rate;
         }
@@ -276,6 +294,7 @@ namespace MDSound
                 voice[i].frequency = 0;
                 voice[i].volume = 0;
                 voice[i].counter = 0;
+                voice[i].clockRemainder = 0;
                 voice[i].key = 0;
             }
 
@@ -434,6 +453,7 @@ namespace MDSound
             else
                 chn.frequency = (chn.frequency & 0xF00) | (data << 0);
             chn.counter &= 0xFFFF0000; // Valley Bell: Behaviour according to openMSX
+            chn.clockRemainder = 0;
         }
 
         //WRITE8_DEVICE_HANDLER( k051649_keyonoff_w )

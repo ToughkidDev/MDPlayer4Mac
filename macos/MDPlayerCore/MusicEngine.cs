@@ -382,7 +382,8 @@ namespace MDPlayer
                     MDSound.K051649 scc = new();
                     chips.Add(new() {type=MDSound.MDSound.enmInstrumentType.K051649,ID=0,Instrument=scc,
                         Update=scc.Update,Start=scc.Start,Stop=scc.Stop,Reset=scc.Reset,SamplingRate=sampleRate,
-                        Volume=MsxLevel(setting.balance.K051649Volume),Clock=1_789_773});names.Add(msx.UsesSccPlus ? (msx.SccSsg ? "K052539 (SCC+ SSG)" : "K052539 (SCC+)") : "K051649 (SCC)");
+                        Volume=MsxLevel(setting.balance.K051649Volume),Clock=1_789_773,
+                        Option=new object[] { "mucom-exact-clock" }});names.Add(msx.UsesSccPlus ? (msx.SccSsg ? "K052539 (SCC+ SSG)" : "K052539 (SCC+)") : "K051649 (SCC)");
                 }
             }
             // A valid control/rest-only msPb score still needs a render clock.

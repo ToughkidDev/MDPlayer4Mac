@@ -308,6 +308,24 @@ namespace MDPlayer.UI
 
         private void ApplyChipVolumeOverrides(MusicEngineSession session)
         {
+            // FMGEN can saturate while adding OPNA parts, before master gain.
+            // Set absolute levels on each fresh load and leave user edits intact.
+            if (session.Format is EnmFileFormat.MUC or EnmFileFormat.MUB
+                && Array.IndexOf(Environment.GetCommandLineArgs(), "--mucom-headroom") >= 0)
+            {
+                foreach (ChipVolumeSlot slot in session.ChipVolumeSlots)
+                {
+                    ChipVolumeKey key = slot.Key;
+                    if (key.Type != MDSound.MDSound.enmInstrumentType.YM2608
+                        || chipVolumeOverrides.ContainsKey(key)) continue;
+
+                    if (key.Component == ChipVolumeComponent.Ssg)
+                        session.SetChipVolume(key, -24, persist: false);
+                    else if (key.Component is ChipVolumeComponent.Fm or ChipVolumeComponent.Rhythm or ChipVolumeComponent.Adpcm)
+                        session.SetChipVolume(key, -12, persist: false);
+                }
+            }
+
             foreach (var overrideEntry in chipVolumeOverrides)
             {
                 if (session.ChipVolumeSlots.Exists(slot => slot.Key == overrideEntry.Key))
@@ -2279,7 +2297,7 @@ namespace MDPlayer.UI
                     return;
                 }
 
-                session.Driver.LoopCounter = loopEnabled ? fileLoopCounter : 0;
+                ApplyPlaybackLoop(session);
 
                 // Output's Windows-compatible "Wait time before playing" is honoured here
                 // before the native queue is created.  It is useful for DACs/Bluetooth
@@ -2506,7 +2524,7 @@ namespace MDPlayer.UI
             loadedSession = session;
             ApplyChipVolumeOverrides(session);
             fileLoopCounter = session.Driver.LoopCounter;
-            session.Driver.LoopCounter = loopEnabled ? fileLoopCounter : 0;
+            ApplyPlaybackLoop(session);
             ShowVisualizersFor(session);
             ShowMixerFor(session);
             RefreshInformationView(session);
@@ -2545,6 +2563,16 @@ namespace MDPlayer.UI
             return false;
         }
 
+        private void ApplyPlaybackLoop(MusicEngineSession session)
+        {
+            // MUC/MUB use score passes. Other formats keep their original
+            // file loop point, including zero for a non-looping file.
+            if (session.Driver is MDPlayer.Driver.MUCOM.MucomDotNET mucom)
+                mucom.PassLimit = loopEnabled ? 0u : 2u;
+            else
+                session.Driver.LoopCounter = loopEnabled ? fileLoopCounter : 0;
+        }
+
         private void OnLoopClick()
         {
             if (!loopEnabled && !randomPlaybackEnabled)
@@ -2566,7 +2594,7 @@ namespace MDPlayer.UI
 
             if (loadedSession is MusicEngineSession session)
             {
-                session.Driver.LoopCounter = loopEnabled ? fileLoopCounter : 0;
+                ApplyPlaybackLoop(session);
             }
             UpdateTransportButtons();
         }

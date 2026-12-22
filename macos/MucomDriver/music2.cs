@@ -22,6 +22,27 @@ namespace mucomDotNET.Driver
         public Action[] PSGCOM2 = null;//kuma:DotNET専用テーブル
 
         private Work work;
+
+        // Player_CheckLoopLimit in MucoMSX v1.6 gives every looping page
+        // one mark per pass. A short page cannot bank extra repeats while
+        // another page is still playing its introduction.
+        private readonly HashSet<PGDAT> markedPages = new();
+        private int loopingPages, completedPasses;
+
+        private void PageLooped()
+        {
+            work.pg.loopCounter++;
+            if (markedPages.Add(work.pg) && markedPages.Count == loopingPages)
+            {
+                completedPasses++;
+                markedPages.Clear();
+            }
+        }
+
+        // Player_Start in MucoMSX v1.6 arms the initial OPNA chord after
+        // programming voices, pitch and the first software LFO step.
+        private bool primeFm;
+        private readonly ChipDatum[] initialKeys = new ChipDatum[7];
         // Preserve the actual chip mode across timer acknowledgement writes.
         // Raw y27 commands do not select the driver's S-command detune mode.
         private readonly byte[] register27Mode = new byte[4];
@@ -57,10 +78,17 @@ namespace mucomDotNET.Driver
             lock (work.SystemInterrupt)
             {
 
+                Array.Clear(initialKeys, 0, initialKeys.Length);
+                primeFm = true;
                 work.soundWork.MUSNUM = musicNumber;
                 AKYOFF();
                 SSGOFF();
                 WORKINIT();
+                markedPages.Clear();
+                completedPasses = work.nowLoopCounter = 0;
+                loopingPages = work.soundWork.CHDAT.SelectMany(chip => chip)
+                    .Where(channel => channel != null)
+                    .Sum(channel => channel.PGDAT.Count(page => page.dataTopAddress >= 0));
 
                 CHK();//added
                 INT57();
@@ -956,6 +984,17 @@ namespace mucomDotNET.Driver
             //}
 
             DRIVE();
+            if (primeFm)
+            {
+                primeFm = false;
+                for (int i = 0; i < initialKeys.Length; i++)
+                {
+                    var key = initialKeys[i];
+                    if (key == null) continue;
+                    initialKeys[i] = null;
+                    WriteRegister(0, key);
+                }
+            }
             //FDOUT();
 
             int n = 0;
@@ -1111,7 +1150,9 @@ namespace mucomDotNET.Driver
 
                 if (nowLoopCounter != int.MaxValue)
                 {
-                    work.nowLoopCounter = nowLoopCounter;
+                    // The legacy minimum stays zero while a finite part
+                    // still has notes left. Let that tail finish as on MSX.
+                    work.nowLoopCounter = Math.Min(nowLoopCounter, completedPasses);
                 }
             }
 
@@ -1667,8 +1708,7 @@ namespace mucomDotNET.Driver
                     }
                     hl = (uint)work.pg.dataTopAddress;
                     a = (byte)work.pg.mData[hl].dat;// GET FLAG & LENGTH
-                    work.pg.loopCounter++;
-                    //if (work.pg.loopCounter > work.nowLoopCounter) work.nowLoopCounter = work.pg.loopCounter;
+                    PageLooped();
                     nrFlg = true;
                 }
 
@@ -2384,7 +2424,15 @@ namespace mucomDotNET.Driver
 
             //KEYON2:
             a += (byte)work.pg.channelNumber;
-            PSGOUT(0x28, a);//KEY-ON
+            // FM3 special, delayed slots, explicit register commands and
+            // native MSX routes do not go through this priming queue.
+            if (primeFm && work.soundWork.currentChip == 0 && !work.pg.KeyOnDelayFlag
+                && (a & 0xf0) == 0xf0 && (a & 7) < initialKeys.Length)
+            {
+                initialKeys[a & 7] = new ChipDatum(0, 0x28, a, 0, work.crntMmlDatum);
+                work.crntMmlDatum = null;
+            }
+            else PSGOUT(0x28, a);
             work.pg.useKeyOn = true;
 
             if (work.pg.reverbFlg)
@@ -4606,6 +4654,26 @@ namespace mucomDotNET.Driver
             prcCTPRO1_FM();
         }
 
+        // Portamento.asm PO_Advance uses a rational phase and floors the
+        // interpolated frequency, including on downward slides. For example,
+        // 1930 -> 1891 at 2/3 is exactly 1904, never 1903.999... .
+        private int SlideOffset(int distance, bool down, out int remainder)
+        {
+            int steps = Math.DivRem(distance * work.pg.portaWorkClock,
+                work.pg.portaTotalClock, out remainder);
+            return down ? -steps : steps;
+        }
+
+        private int SlideDelta(int current, int next, int remainder)
+        {
+            int duration = work.pg.portaTotalClock;
+            long weighted = (long)current * (duration - remainder) + (long)next * remainder;
+            int pitch = (int)(weighted / duration);
+            int delta = work.pg.portaWorkClock == 0 ? 0 : pitch - (int)work.pg.portaBeforeFNum;
+            work.pg.portaBeforeFNum = pitch;
+            return delta;
+        }
+
         public void prcCTPRO1_FM()
         {
             if (work.pg.portaTotalClock == 0) return;
@@ -4617,13 +4685,7 @@ namespace mucomDotNET.Driver
             bool isNeg = work.pg.portaEdNote < work.pg.portaStNote;
             int noteDisatance = Math.Abs((stOct * 12 + stNote) - (edOct * 12 + edNote));
 
-            //音程変化範囲 * 経過クロック / ポルタメント総クロック = 開始音程からどの程度音程が変化したか
-            double noteDelta = noteDisatance * work.pg.portaWorkClock / (double)work.pg.portaTotalClock;
-
-            //整数部と小数部に分離
-            int iNoteDelta = (int)noteDelta;
-            iNoteDelta = isNeg ? -iNoteDelta : iNoteDelta;
-            noteDelta -= iNoteDelta;
+            int iNoteDelta = SlideOffset(noteDisatance, isNeg, out int remainder);
 
             //音程からfnumを取得
             int a = iNoteDelta + (stNote + stOct * 12);
@@ -4652,17 +4714,7 @@ namespace mucomDotNET.Driver
                 nxFnum = work.soundWork.FNUMBopm[0][n] + nxOct * 0x300;
             }
 
-            //小数部からfnumを算出
-            double d = (double)(isNeg ? ((bsFnum - nxFnum) * (1.0 - (noteDelta - (int)noteDelta))) : ((nxFnum - bsFnum) * noteDelta));
-            //d = isNeg ? -d : d;
-            d += isNeg ? nxFnum : bsFnum;
-
-            if (work.pg.portaWorkClock == 0) work.pg.portaBeforeFNum = isNeg ? (int)bsFnum : (int)d;
-            int delta = (int)d - (int)work.pg.portaBeforeFNum;
-            work.pg.portaBeforeFNum = (int)d;
-
-            //Console.WriteLine("{0} {1} {2}", isNeg, d, nxFnum);
-
+            int delta = SlideDelta(bsFnum, nxFnum, remainder);
             int num;
             short dlt = (short)(ushort)delta;
 
@@ -4695,13 +4747,7 @@ namespace mucomDotNET.Driver
             bool isNeg = work.pg.portaEdNote < work.pg.portaStNote;
             int noteDisatance = Math.Abs((stOct * 12 + stNote) - (edOct * 12 + edNote));
 
-            //音程変化範囲 * 経過クロック / ポルタメント総クロック = 開始音程からどの程度音程が変化したか
-            double noteDelta = noteDisatance * work.pg.portaWorkClock / (double)work.pg.portaTotalClock;
-
-            //整数部と小数部に分離
-            int iNoteDelta = (int)noteDelta;
-            iNoteDelta = isNeg ? -iNoteDelta : iNoteDelta;
-            noteDelta -= iNoteDelta;
+            int iNoteDelta = SlideOffset(noteDisatance, isNeg, out int remainder);
 
             //音程からfnumを取得
             int a = iNoteDelta + (stNote + stOct * 12);
@@ -4727,17 +4773,7 @@ namespace mucomDotNET.Driver
                 else nxFnum = work.soundWork.SNUMB[1][n] << (bsOct - nxOct);
             }
 
-            //小数部からfnumを算出
-            double d = (double)(isNeg ? ((bsFnum - nxFnum) * (1.0 - (noteDelta - (int)noteDelta))) : ((nxFnum - bsFnum) * noteDelta));
-            //d = isNeg ? -d : d;
-            d += isNeg ? nxFnum : bsFnum;
-
-            if (work.pg.portaWorkClock == 0) work.pg.portaBeforeFNum = isNeg ? (int)bsFnum : (int)d;
-            int delta = (int)d - (int)work.pg.portaBeforeFNum;
-            work.pg.portaBeforeFNum = (int)d;
-
-            //Console.WriteLine("{0} {1} {2}", isNeg, d, nxFnum);
-
+            int delta = SlideDelta(bsFnum, nxFnum, remainder);
             delta += work.pg.fnum;
             work.pg.beforeCode = bsOct << 4;
 
@@ -4769,14 +4805,7 @@ namespace mucomDotNET.Driver
                     ;
             }
 
-            //音程変化範囲 * 経過クロック / ポルタメント総クロック = 開始音程からどの程度音程が変化したか
-            double noteDelta = noteDisatance * work.pg.portaWorkClock / (double)work.pg.portaTotalClock;
-
-            //整数部と小数部に分離
-            int iNoteDelta = (int)noteDelta;
-            noteDelta -= iNoteDelta;
-            iNoteDelta = isNeg ? -iNoteDelta : iNoteDelta;
-            //noteDelta = isNeg ? -noteDelta : noteDelta;
+            int iNoteDelta = SlideOffset(noteDisatance, isNeg, out int remainder);
 
             //音程からfnumを取得
             int a = iNoteDelta + stNote;
@@ -4810,17 +4839,7 @@ namespace mucomDotNET.Driver
                 nxFnum = work.soundWork.PCMNMB[1][n] >> nxOct;
             }
 
-            //小数部からfnumを算出
-            double d = (double)(isNeg ? ((bsFnum - nxFnum) * (1.0 - noteDelta)) : ((nxFnum - bsFnum) * noteDelta));
-            //d = isNeg ? -d : d;
-            d += isNeg ? nxFnum : bsFnum;
-
-            if (work.pg.portaWorkClock == 0) work.pg.portaBeforeFNum = isNeg ? (int)bsFnum : (int)d;
-            int delta = (int)d - (int)work.pg.portaBeforeFNum;
-            work.pg.portaBeforeFNum = (int)d;
-
-            //Console.WriteLine("{0} {1} {2} {3} {4}", isNeg, d, nxFnum,bsOct,nxOct);
-
+            int delta = SlideDelta(bsFnum, nxFnum, remainder);
             delta += work.pg.fnum;
             work.pg.beforeCode = bsOct << 4;
 
@@ -5032,8 +5051,7 @@ namespace mucomDotNET.Driver
                     }
                     work.hl = (uint)work.pg.dataTopAddress;
                     a = (byte)work.pg.mData[work.hl].dat;// GET FLAG & LENGTH
-                    work.pg.loopCounter++;
-                    //if (work.pg.loopCounter > work.nowLoopCounter) work.nowLoopCounter = work.pg.loopCounter;
+                    PageLooped();
                     nrFlg = true;
                 }
 

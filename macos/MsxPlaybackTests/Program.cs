@@ -18,6 +18,8 @@ if(args.Length>0 && args[0]=="--chip-usage")
     Console.WriteLine($"CHIP USAGE PASS {assertions} assertions");
     return;
 }
+MucomPassLimitTests.Run(Check);
+SccClockTests.Run(Check);
 ModernPlaybackTests.Run(Check,fixtures);
 MucoMsxEngineTests.Run(Check,fixtures);
 Scc5Tests.Run(Check,fixtures);

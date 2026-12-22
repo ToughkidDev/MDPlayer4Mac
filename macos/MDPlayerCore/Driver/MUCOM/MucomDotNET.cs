@@ -16,6 +16,11 @@ namespace MDPlayer.Driver.MUCOM
         private mucomDotNET.Driver.Driver driver;
         private MsxMubProfile msxProfile;
         private NativeMucomSession native;
+        // The desktop transport selects MUBPLAY /L2 or unlimited playback.
+        // A standalone host keeps its existing behavior unless it opts in.
+        // Set from the UI thread, consumed by the audio callback.
+        private volatile uint passLimit;
+        public uint PassLimit { get => passLimit; set => passLimit = value; }
         public string PlaybackError { get; private set; } = string.Empty;
         // Not an error: the song plays, but the listener should know (MucoMSX's MUBPLAY
         // prints "PCM file not found" and plays without PCM).
@@ -134,8 +139,22 @@ namespace MDPlayer.Driver.MUCOM
                     vgmFrameCounter++;
                 }
 
+                uint previous = vgmCurLoop;
                 vgmCurLoop = (uint)(native?.LoopCounter ?? Math.Max(0, driver.GetNowLoopCounter()));
-                if ((native?.Status ?? driver.GetStatus()) < 1) { SilenceMsx(); Stopped = true; }
+                uint limit = passLimit;
+                if ((native?.Status ?? driver.GetStatus()) < 1)
+                {
+                    SilenceMsx();
+                    Stopped = true;
+                }
+                else if (limit != 0 && vgmCurLoop >= limit && vgmCurLoop > previous)
+                {
+                    // Only stop on a new boundary. Turning repeat off after
+                    // pass two must let the current pass finish.
+                    if (native != null) SilenceMsx();
+                    else driver.MusicSTOP();
+                    Stopped = true;
+                }
             }
             catch (Exception exception)
             {

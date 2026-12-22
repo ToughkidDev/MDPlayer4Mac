@@ -23,8 +23,8 @@
     <!-- avares://MDPlayer4Mac/... URIs in the shared sources resolve against this name. -->
     <AssemblyName>MDPlayer4Mac</AssemblyName>
     <RootNamespace>MDPlayer.UI</RootNamespace>
-    <Version>0.3.9</Version>
-    <InformationalVersion>0.3.9</InformationalVersion>
+    <Version>0.3.10</Version>
+    <InformationalVersion>0.3.10</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

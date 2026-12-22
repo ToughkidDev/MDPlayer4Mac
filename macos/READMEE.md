@@ -263,8 +263,30 @@ a dedicated list screen 20 rows tall. With more than 20 songs, the list scrolls.
 - Pressing Stop does not close the current channel view.
 - When a song ends, the next song plays. The repeat button repeats the current song; pressing
   it once more switches to random playback.
+- With repeat off or random playback on, MUC and MUB songs play the introduction and
+  two passes through the loop (MUBPLAY /L2). A song without a loop runs to its end.
+  Repeat keeps playing the current song. Turning it off after the second pass lets
+  the current pass finish.
 - A short press on Play resets playback speed to 1x and then plays or resumes. Holding Play for
   2 seconds or more, or a Force Click, toggles auto play on and off.
+
+### SCC and SCC+ playback in MUC and MUB files
+
+Each SCC and SCC+ channel carries the remainder of its waveform position calculation
+into the next sample. This reduces phase drift that can make two channels playing
+the same note cancel each other out.
+
+### Reduce OPNA clipping in MUC and MUB files
+
+If loud FM, rhythm and ADPCM parts distort when played together, start a new instance from Terminal.
+
+```sh
+open -n -a MDPlayer4Mac --args --mucom-headroom
+```
+
+For this launch only, the MUC/MUB mixer sets YM2608 (OPNA) to FM −12, SSG −24,
+rhythm −12 and ADPCM −12. Whole-chip volume, master volume, other formats and saved
+settings stay unchanged. Manual mixer changes take priority. Launch normally to skip the preset.
 
 ### Keyboard shortcuts
 

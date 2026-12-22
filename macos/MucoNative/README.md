@@ -84,6 +84,19 @@ slide writes pitch. Packed scores retain PCM and descriptive tags. A
 leading SSG tempo in classic mode can share the header timer. Extended
 commands and explicit register writes retain their timed events.
 
+For MucoMSX v1.6.0 playback, the first FM chord waits for the initial
+pitch and LFO writes. Slides use integer interpolation through each
+semitone. Packed SCC+ setup loads E through A with the volumes muted
+before enabling all five gates.
+
+On a packed score the route jump policy follows `native_loop.asm`.
+A one-shot route holds back the pass counter until it ends. Once it
+ends, a still-running OPNA sequence can report its own loops. The
+counter reports the musical boundary to the host, which can still
+request unlimited playback. For the equivalent of `MUBPLAY /L2`,
+observe the second completed pass or a natural end. A block delivered
+to an audio callback can contain frames beyond that boundary.
+
 An earlier synchronization campaign used 743 supplied MUCs and two synthetic mixed
 controls. It checks compiler bytes, ordered chip events, natural end or an
 explicit 6,000-tick bound, including gates, shape restarts and the independent

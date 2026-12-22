@@ -1,11 +1,11 @@
 # MUC and MUB playback on MDPlayer4Mac
 
-## v0.3.9 and MucoMSX v1.6.0
+## v0.3.10 and MucoMSX v1.6.0
 
 Open a MUC with its companion banks in the same folder. The app compiles it
 in memory using the MucoMSX `MUC2MUB /P` conventions. All 1,598 sample objects
 matched the reference bytes. See the [repeatable comparison](../MucoNative/README.md#validation-boundary)
-and the [release notes](../release-notes/v0.3.9.md) for the test scope.
+and the [release notes](../release-notes/v0.3.10.md) for the test scope.
 
 For MUC and MUB, the default mixer follows MUCPlayground. The OPNA SSG starts
 at −6 dB. When OPNA is present in the mix, PSG, SCC/SCC+ and OPLL start at

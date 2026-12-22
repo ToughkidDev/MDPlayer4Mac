@@ -12,6 +12,14 @@ internal static class CompactRowTests
             var o=MsxMusicalCompiler.Parse(s,_=>null);var e=new List<NativeChipWrite>();
             return(new(new(o.Object),e.Add,_=>{}),e);
         }
+        var startWrites=Make(wave+"SCCA ?XU1 ?XT1 @0 v12 o4 c%4 !\n").E;
+        var init=startWrites.Where(x=>x.Chip==NativeChip.Scc).ToArray();
+        check(init.Length==168 && init[1]==new NativeChipWrite(NativeChip.Scc,3,0,0)
+            && init[^1]==new NativeChipWrite(NativeChip.Scc,3,0,31)
+            && Enumerable.Range(0,5).All(i=>
+                init[2+i*33]==new NativeChipWrite(NativeChip.Scc,4,(4-i)*32,128)
+                && init[34+i*33]==new NativeChipWrite(NativeChip.Scc,2,4-i,0)),
+            "SCC+ must load and silence voices E..A before enabling all five gates.");
         byte[] Bytes(string s)=>MsxMusicalCompiler.Parse(s,_=>null).Object;
         bool Rejected(string s,string text=null)
         {

@@ -16,6 +16,7 @@ internal sealed partial class PackedMusicPlayer
         internal bool Standard,Auxiliary,Yield;
         internal byte PreEnvelopeFlags;
         internal long Loops;
+        internal int StretchStart=-1,LastJump=-1;
         internal Channel(int index,int pc){Index=index;Pc=pc;W[0]=1;W[4]=1;}
         internal int Word(int at)=>W[at]|(W[at+1]<<8);
         internal void Word(int at,int value){W[at]=(byte)value;W[at+1]=(byte)(value>>8);}
@@ -35,12 +36,24 @@ internal sealed partial class PackedMusicPlayer
     internal bool Ended=>channels.All(c=>!c.Active);
     internal long Ticks {get;private set;}
     internal object Snapshot()=>channels.Select(c=>new{c.Pc,c.Remaining,w=c.W,m=c.M,u=c.U,c.Standard}).ToArray();
-    internal long LoopCounter=>MusicalLoops;
+    internal long LoopCounter=>musicalLoops;
     internal PackedMusicPlayer(PackedScoreData score,Action<NativeChipWrite> output,Action<int> tempo)
     {
         this.score=score;this.output=output;this.tempo=tempo;
         channels=score.Routes.Select((pc,index)=>new Channel(index,pc)).ToArray();
-        if(score.UsesScc){Scc(5,0,0);Scc(3,0,0);for(int i=0;i<5;i++)for(int n=0;n<32;n++)Scc(4,i*32+n,n<16?128:127);}
+        if(score.UsesScc)
+        {
+            // MUBPLAY v1.6 primes SCC+ from E through A with all voices
+            // silent, then enables all gates before the first player tick.
+            Scc(5,0,0);
+            Scc(3,0,0);
+            for(int i=4;i>=0;i--)
+            {
+                for(int n=0;n<32;n++)Scc(4,i*32+n,n<16?128:127);
+                Scc(2,i,0);
+            }
+            Scc(3,0,31);
+        }
         InitializeOpll();
     }
     private static byte B(int n)=>unchecked((byte)n);
@@ -217,11 +230,16 @@ internal sealed partial class PackedMusicPlayer
             case 0xf9:
                 int call=score.ReadWord(ref p);score.CodePointer(call);if(score.Version==1)c.LastReturn=p;else{if(c.Returns.Count>=32)throw new FormatException("MSX phrase call depth exceeds 32.");c.Returns.Push(p);}p=call;return;
             case 0xfa:
-                if(c.Returns.Count>0)c.LastReturn=c.Returns.Pop();if(c.LastReturn<0)throw new FormatException("Return without a phrase call.");p=c.LastReturn;score.CodePointer(p);return;
+                bool returning=c.Returns.Count>0;
+                if(returning)c.LastReturn=c.Returns.Pop();
+                if(c.LastReturn<0)throw new FormatException("Return without a phrase call.");
+                p=c.LastReturn;score.CodePointer(p);
+                if(!returning&&score.Version==2)TrackJump(c,start,p);
+                return;
             case 0xfb:case 0xfc:
                 int total=score.Read(ref p),target=score.ReadWord(ref p),counter=op==0xfb?5:6;int value=B(c.W[counter]+1);c.W[counter]=value==total?(byte)0:B(value);if(value!=total){score.CodePointer(target);p=target;}return;
             case 0xfd:
-                int jump=score.ReadWord(ref p);score.CodePointer(jump);if(!c.Auxiliary&&jump<start)c.Loops++;p=jump;return;
+                int jump=score.ReadWord(ref p);score.CodePointer(jump);TrackJump(c,start,jump);p=jump;return;
             case 0xfe:SetType(c,score.Read(ref p));return;
             default:throw new FormatException($"Unknown compact musical opcode {op:X2}.");
         }

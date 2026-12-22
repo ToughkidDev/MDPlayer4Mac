@@ -59,6 +59,26 @@ internal static class MucoMsxEngineTests
             }
             return result;
         }
+        // v1.6.0 writes 0x1298, not 0x1297, on the penultimate
+        // two-thirds phase of this descending two-octave portamento.
+        foreach (int clocks in new[] { 18, 36 })
+        {
+            var glide = Pitches(Play(check, fixtures,
+                $"#driver mucomDotNET\nA t200 o5 D-4 {{c%{clocks}<<c}}\n", clocks));
+            int tick = clocks * 17 / 18;
+            check(glide[tick].Fnum == 0x298,
+                $"Downward slide at {tick}/{clocks}: {glide[tick]}");
+        }
+
+        var prime = Play(check, fixtures,
+            "#driver mucomDotNET\nA t200 o4 M0,1,4,5 c4\nH o4 e4\n", 2)[0];
+        int trigger = prime.FindIndex(w => w.Port == 0 && w.Address == 0x28 && w.Value == 0xf0);
+        int lastPitch = prime.FindLastIndex(w => w.Address == 0xa0);
+        check(lastPitch >= 0 && trigger > lastPitch &&
+            prime.Skip(trigger).Any(w => w.Port == 0 && w.Address == 0x28 && w.Value == 0xf4),
+            "FM chord must start after both channels and the first LFO step.");
+        Console.WriteLine("PASS MucoMSX v1.6 pitch interpolation and first-tick OPNA chord");
+
         int octave = Pitches(Play(check, fixtures, "#driver mucomDotNET\nA t200 o4 l2 c\n", 2))[0].Block;
         var lfo = Pitches(Play(check, fixtures, "#driver mucomDotNET\nA t200 o4 l2 M0,1,5,3 D-15 c\n", 4));
         check(lfo.SequenceEqual(new[] { (octave, 608), (octave - 1, 1221), (octave - 1, 1216), (octave - 1, 1211) }),
