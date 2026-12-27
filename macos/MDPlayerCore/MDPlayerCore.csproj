@@ -19,7 +19,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MDSound\MDSound.csproj" />
+    <InternalsVisibleTo Include="MsxPlaybackTests" />
     <ProjectReference Include="../MucoNative/MucoNative.csproj" />
+    <ProjectReference Include="../MucoOpl4/MucoOpl4.csproj" />
     <!-- MUCOM88 MUB driver.  The upstream project is GPL-3.0, as is MDPlayer. -->
     <ProjectReference Include="..\ThirdParty\mucomDotNET\Common_NET5\Common_NET6.csproj" />
     <ProjectReference Include="..\MucomCompiler\MucomCompiler.csproj" />

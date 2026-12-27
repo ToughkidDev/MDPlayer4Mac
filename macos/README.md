@@ -4,7 +4,7 @@ Windows용 MDPlayer를 macOS에서 쓸 수 있도록 옮기는 개인 포팅 프
 WinForms 코드는 저장소의 `MDPlayer/`에 그대로 두고, macOS 쪽 코드는 `macos/` 아래의
 `.NET 8` 프로젝트로 따로 관리 중임.
 
-마지막 갱신: 2026-12-23
+마지막 갱신: 2026-12-27
 
 ## 개발 중
 
@@ -35,6 +35,12 @@ WinForms 코드는 저장소의 `MDPlayer/`에 그대로 두고, macOS 쪽 코�
   원본 MSX 드라이버를 실행하므로 `.bgm`에는 사용자가 지정한 `KINROU5.DRV`가 필요하고,
   `.msd`를 즉석 컴파일하려면 `KINROU4.COM`도 필요함. 두 프로그램은 앱에 포함하지 않음.
   `.m3u` 파일은 재생목록으로 열어 상대 경로의 지원 음악 파일을 현재 재생목록에 펼쳐 넣음.
+
+## 다음 버전
+
+- MUCPlayground에서 만든 OPL4 MML 곡(`OP3A`~`OP3L`, `WAVA`~`WAVX`, `RHTM`, `ADPB` 줄)과 `#opl4` 태그가 붙은 MUC를 재생함.
+- MUCPlayground가 저장한 스트림 MUB(`msPs`)와 앨범 `.mua`를 엶. 샘플을 `.o4w` 패키지나 `#pcm` 뱅크에 남긴 MUB는 같은 폴더의 그 파일에서 읽음.
+- 문법, 형식, 제한은 아래 [MUCPlayground 곡 재생](#mucplayground-곡-재생)에 정리함.
 
 ## v0.3.10
 
@@ -287,7 +293,7 @@ UI에서 열거나 드롭할 수 있는 확장자는 아래와 같음.
 
 ```text
 .vgm  .vgz  .xgm  .xgz  .sid  .mnd  .zms  .zmd
-.mdx  .mdr  .mdl  .mub  .muc  .mml  .m  .m2  .mz
+.mdx  .mdr  .mdl  .mub  .mua  .muc  .mml  .m  .m2  .mz
 .mus  .o  .ox  .oy  .mgs  .msd  .bgm  .nrd  .ndp  .mid  .rcp  .rcs
 .opi  .ovi  .ozi  .mpi  .mvi  .mzi
 .nsf  .gbs  .hes  .s98  .ay  .zgm
@@ -336,7 +342,7 @@ UI에서 열거나 드롭할 수 있는 확장자는 아래와 같음.
   폴더에 두어야 함. K 파트(ADPCM)를 쓰는 MUC는 MucoMSX처럼 `#pcm` 태그가 있어야 하며, 이름 없는
   `#pcm`은 `MUCOMPCM.BIN`을 가리킴.
 - MUC 소스 파일은 MUCOM88 규격에 맞춰 60,000바이트 미만만 받음. 60,000바이트 이상인 MUC는 컴파일하지
-  않고 크기와 함께 오류를 상태줄에 표시함. 이미 만들어진 `.mub` 파일에는 이 제한을 적용하지 않음.
+  않고 크기와 함께 오류를 상태줄에 표시함. 이미 만들어진 `.mub` 파일과 OPL4 MML 곡에는 이 제한을 적용하지 않음.
 - MUCOM88의 포르타멘토는 길이를 첫 음 뒤에 쓰는 `{c4>c}` 형식임. MUCEdit 매뉴얼처럼 `}` 뒤에 쓴
   `{c>c}4`도 컴파일 직전에 메모리에서 `{c4>c}`로 옮겨 같은 결과로 재생함. MUC 파일 자체는 바꾸지
   않으며, 첫 음에 이미 길이가 있으면 그대로 둠.
@@ -536,6 +542,24 @@ Apple의 최신 안내도 처음 시도한 뒤 **개인정보 보호 및 보안 
 `msPb0100`과 `msPb0101`을 별도로 판별하여 MSX-MUSIC, 내부 PSG, SCC+ SSG를 재생함.
 네이티브 `MSX` 파트가 포함된 MUC의 메모리 컴파일도 지원함. `@I`, `@W`, `pe`,
 `#PCMInvert`의 동작과 근사 한계, 회귀 테스트는 [MSX 재생 안내](docs/MSX-PLAYBACK.md)에 정리함.
+
+## MUCPlayground 곡 재생
+
+[MUCPlayground](https://github.com/ToughkidDev/MUCOMSX/tree/main/MUCPlayground)가 MUC에 더한 기능을 재생함.
+컴파일러와 변환기는 MUCPlayground의 소스를 그대로 가져온 [MucoOpl4](MucoOpl4/README.md)이고, 소리는 이 앱의 칩 에뮬레이터가 냄.
+
+| 파일 | 재생 방법 |
+| --- | --- |
+| OPL4 MML 곡(`OP3`, `WAV`, `RHTM`, `ADPB` 줄이나 `#opl4wav`, `#opl4wavs`가 있는 MUC) | 메모리에서 컴파일해 OPL4로 재생. YM2608·MSX 칩 줄이 함께 있으면 그 칩도 함께 씀 |
+| `#opl4` 태그가 있는 MUC | OPL4, MSX PSG, SCC로 옮긴 소리로 재생 |
+| `#mucomsx` 태그가 있는 MUC | 태그가 없을 때와 같게 재생. 이 태그는 MUCPlayground가 저장하는 형식만 정함 |
+| 스트림 MUB(`msPs` 0100~0105, 0200, 0201) | 저장된 대로 재생 |
+| 앨범 `.mua` | 재생목록에 들어 있는 곡을 펼쳐 넣음 |
+
+- 곡이 쓰는 wav, `.fui`, `.o4w`, `#pcm` 뱅크, 음색 파일은 곡과 같은 폴더에 둠. 샘플을 밖에 둔 MUB의 파일이 없으면 그 샘플만 소리 없이 재생하고 상태줄에 파일 이름을 표시함.
+- OPL4의 ROM 음색(`RHTM`의 드럼, `WAV` 줄의 GM 음색)은 Drivers 폴더의 `yrw801.rom`으로 냄. 파일이 없으면 앱에 든 무료 GM 음색으로 대신 내며, 악기 종류와 음높이는 같지만 음색은 Yamaha ROM과 다름.
+- 문법 오류는 상태줄에 줄과 칸 번호를 붙여 표시함. `#opl4`와 `#mucomsx`를 함께 쓴 곡은 MUCPlayground처럼 거부함.
+- 편집, MUB 저장, 앨범 만들기는 이 앱에 없음. MUCPlayground에서 함.
 
 ## 라이선스
 

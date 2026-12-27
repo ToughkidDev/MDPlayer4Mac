@@ -109,6 +109,19 @@ public sealed class NativeMucomSession : IDisposable
         else Emit(chip,d.port,d.address,d.data);
     }
 
+    // As so many calls of AdvanceSample (up to max) in which neither score has a tick: -> how many
+    public int Idle(int max)
+    {
+        if(disposed || Samples==0) return 0;
+        bool own=packed!=null && !packed.Ended;
+        if(own) max=(int)Math.Min(max,((long)packedThreshold*renderingRate-1-packedElapsed)/44100);
+        if(max<=0) return 0;
+        int n=packed==null || Profile.HasOpnaSequence && Sequencer.GetStatus()>0 ? Sequencer.Idle(max) : own ? max : 0;
+        if(own) packedElapsed+=44100L*n;
+        Samples+=n;
+        return n;
+    }
+
     public void AdvanceSample()
     {
         if(disposed) return;

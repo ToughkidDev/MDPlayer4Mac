@@ -32,6 +32,12 @@ WinFormsコードはリポジトリの `MDPlayer/` にそのまま残し、macOS
   `.msd` をその場でコンパイルするには `KINROU4.COM` も必要である。この2つのプログラムはアプリに含めない。
   `.m3u` ファイルはプレイリストとして開き、相対パスの対応音楽ファイルを現在のプレイリストに展開して追加する。
 
+## 次のバージョン
+
+- MUCPlaygroundで作ったOPL4 MMLの曲(`OP3A`~`OP3L`、`WAVA`~`WAVX`、`RHTM`、`ADPB`の行)と、`#opl4`タグの付いたMUCを再生する。
+- MUCPlaygroundが保存したストリームMUB(`msPs`)とアルバム`.mua`を開く。サンプルを`.o4w`パッケージや`#pcm`バンクに残したMUBは、同じフォルダのそのファイルから読む。
+- 形式と制限は[MUCPlaygroundの曲の再生](#mucplaygroundの曲の再生)にまとめた。
+
 ## v0.2.3
 
 - `msPb0102` のSCC/SCC+専用5チャンネル音符MMLに対応した。`SCCA`〜`SCCE`、インライン `@W` とSCWD波形バンクを読み、第5チャンネルの独立波形と線形音量を保持する。
@@ -158,7 +164,7 @@ UIで開いたりドロップしたりできる拡張子は以下のとおり。
 
 ```text
 .vgm  .vgz  .xgm  .xgz  .sid  .mnd  .zms  .zmd
-.mdx  .mdr  .mdl  .mub  .muc  .mml  .m  .m2  .mz
+.mdx  .mdr  .mdl  .mub  .mua  .muc  .mml  .m  .m2  .mz
 .mus  .o  .ox  .oy  .mgs  .msd  .bgm  .nrd  .ndp  .mid  .rcp  .rcs
 .opi  .ovi  .ozi  .mpi  .mvi  .mzi
 .nsf  .gbs  .hes  .s98  .ay  .zgm
@@ -206,7 +212,7 @@ UIで開いたりドロップしたりできる拡張子は以下のとおり。
   コンパイルする。`#voice`、`#pcm`、`#@pcm` などで外部データを指定したMUCは、該当ファイルをMUCと同じ
   フォルダに置く必要がある。
 - MUCソースファイルはMUCOM88の規格に合わせて60,000バイト未満のみ受け付ける。60,000バイト以上のMUCは
-  コンパイルせず、サイズとともにエラーをステータスバーに表示する。既存の `.mub` ファイルにはこの制限を適用しない。
+  コンパイルせず、サイズとともにエラーをステータスバーに表示する。既存の `.mub` ファイルとOPL4 MMLの曲にはこの制限を適用しない。
 - MUCOM88のポルタメントは長さを最初の音の後に書く `{c4>c}` 形式である。MUCEditマニュアルのように `}` の後に
   書いた `{c>c}4` も、コンパイル直前にメモリ上で `{c4>c}` に移して同じ結果で再生する。MUCファイル自体は
   変更せず、最初の音にすでに長さがある場合はそのままにする。
@@ -400,6 +406,24 @@ Appleの最新の案内でも、一度起動を試みた後に**プライバシ�
 `msPb0100` と `msPb0101` を個別に判別し、MSX-MUSIC、内蔵PSG、SCC+ SSGを再生する。
 ネイティブ `MSX` パートを含むMUCのメモリ上でのコンパイルにも対応する。`@I`、`@W`、`pe`、
 `#PCMInvert` の動作と近似の限界、回帰テストは[MSX再生ガイド](docs/MSX-PLAYBACK.md)にまとめた。
+
+## MUCPlaygroundの曲の再生
+
+[MUCPlayground](https://github.com/ToughkidDev/MUCOMSX/tree/main/MUCPlayground)がMUCに加えた機能を再生する。
+コンパイラと変換器はMUCPlaygroundのソースをそのまま使い([MucoOpl4](MucoOpl4/README.md))、音はこのアプリの音源エミュレータが出す。
+
+| ファイル | 再生方法 |
+| --- | --- |
+| OPL4 MMLの曲(`OP3`、`WAV`、`RHTM`、`ADPB`の行、または`#opl4wav`、`#opl4wavs`のあるMUC) | メモリ上でコンパイルしてOPL4で再生。YM2608やMSX音源の行があれば、その音源も使う |
+| `#opl4`タグのあるMUC | OPL4、MSXのPSG、SCCに移した音で再生 |
+| `#mucomsx`タグのあるMUC | タグがないときと同じに再生。このタグはMUCPlaygroundが保存する形式だけを決める |
+| ストリームMUB(`msPs` 0100~0105、0200、0201) | 保存されたとおりに再生 |
+| アルバム`.mua` | 中の曲をプレイリストに並べる |
+
+- 曲が使うwav、`.fui`、`.o4w`、`#pcm`バンク、音色ファイルは曲と同じフォルダに置く。サンプルを外に置いたMUBのファイルがなければ、そのサンプルだけ無音で再生し、ステータス行にファイル名を表示する。
+- OPL4のROM音色(`RHTM`のドラム、`WAV`行のGM音色)はDriversフォルダの`yrw801.rom`で鳴らす。ファイルがなければアプリに入っているフリーのGM音色で代わりに鳴らす。楽器の種類と音の高さは同じだが、音色はYamahaのROMとは異なる。
+- 文法エラーは行と桁の番号を付けてステータス行に表示する。`#opl4`と`#mucomsx`を両方書いた曲は、MUCPlaygroundと同じく受け付けない。
+- 編集、MUBの保存、アルバムの作成はこのアプリにはない。MUCPlaygroundを使う。
 
 ## ライセンス
 

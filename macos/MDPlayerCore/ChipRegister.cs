@@ -4639,7 +4639,7 @@ namespace MDPlayer
                 //Console.WriteLine("p=2:adr{0:x02} dat{1:x02}", dAddr, dData);
                 //}
 
-                if (dAddr >= 0xb0 && dAddr <= 0xb8)
+                if (dPort < 2 && dAddr >= 0xb0 && dAddr <= 0xb8)
                 {
                     int ch = dAddr - 0xb0 + dPort * 9;
                     int k = (dData >> 5) & 1;

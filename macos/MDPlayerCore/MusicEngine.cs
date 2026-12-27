@@ -48,6 +48,9 @@ namespace MDPlayer
             }
             if (buf.Length >= 3 && Common.getLE24(buf, 0) == S98.FCC_S98)
                 return EnmFileFormat.S98;
+            // MUCPlayground's stream MUBs (msPs) and albums of them (msPa, .mua)
+            if (Driver.MUCOM.MucoStreamSong.IsStream(buf) || Driver.MUCOM.MucoStreamSong.IsAlbum(buf))
+                return EnmFileFormat.MUB;
 
             string ext = string.IsNullOrEmpty(fileNameHint) ? null : Path.GetExtension(fileNameHint).ToLowerInvariant();
             return ext switch
@@ -70,7 +73,7 @@ namespace MDPlayer
                 ".mdx" => EnmFileFormat.MDX,
                 ".mdr" => EnmFileFormat.MDR,
                 ".mdl" => EnmFileFormat.MDL,
-                ".mub" => EnmFileFormat.MUB,
+                ".mub" or ".mua" => EnmFileFormat.MUB,
                 ".muc" => EnmFileFormat.MUC,
                 ".mml" => EnmFileFormat.MML,
                 ".m" or ".m2" or ".mz" => EnmFileFormat.M,
@@ -326,6 +329,14 @@ namespace MDPlayer
         // retain that five-target layout here, including the optional second OPNA/OPNB and OPM.
         private static MusicEngineSession LoadMuc(byte[] buf, uint samplingBuffer, string sourcePath)
         {
+            // OPL4 MML songs and songs with the #opl4 tag play as MUCPlayground plays them.
+            if (Driver.MUCOM.MucoStreamSong.IsSource(buf)
+                && (buf.Length < Driver.MUCOM.MucomDotNET.MucSourceRejectBytes || Driver.MUCOM.MucoStreamSong.IsOpl4Mml(buf)))
+            {
+                var song = Driver.MUCOM.MucoStreamSong.Compile(buf, sourcePath, out string refused);
+                if (song == null) LastLoadError = refused;
+                return song == null ? null : LoadMucoStream(song, samplingBuffer, sourcePath, EnmFileFormat.MUC);
+            }
             byte[] compiledMub = Driver.MUCOM.MucomDotNET.CompileMuc(buf, sourcePath, out string error);
             if (compiledMub == null) LastLoadError = error;
             return compiledMub == null
@@ -336,6 +347,20 @@ namespace MDPlayer
         private static MusicEngineSession LoadMub(byte[] buf, uint samplingBuffer, string sourcePath,
             EnmFileFormat format = EnmFileFormat.MUB)
         {
+            if (Driver.MUCOM.MucoStreamSong.IsAlbum(buf))
+            {
+                // An album given as one file (the playlist takes its songs apart): its first song.
+                string damaged;
+                try { buf = MucPlayground.Opl4Album.Song(buf, 0, out damaged); }
+                catch (Exception e) when (e is ArgumentException or IndexOutOfRangeException or OverflowException) { buf = null; damaged = null; }
+                if (buf == null) { LastLoadError = damaged ?? "The album is damaged."; return null; }
+            }
+            if (Driver.MUCOM.MucoStreamSong.IsStream(buf))
+            {
+                var song = Driver.MUCOM.MucoStreamSong.Open(buf, sourcePath, out string error);
+                if (song == null) LastLoadError = error;
+                return song == null ? null : LoadMucoStream(song, samplingBuffer, sourcePath, format);
+            }
             if (!Driver.MUCOM.MucomDotNET.IsMub(buf)) return null;
 
             Driver.MUCOM.MsxMubProfile msx;
@@ -409,6 +434,85 @@ namespace MDPlayer
                 format, string.Join(" + ", names));
             session.UsesK052539SccPlus = msx?.UsesSccPlus == true;
             session.Notice = driver.PlaybackNotice;
+            return session;
+        }
+
+        // The songs of an album file (.mua) as (file name, .mub); none when the file is not an album
+        // or its table is damaged (Load then says what is wrong with it).
+        public static System.Collections.Generic.List<(string Name, byte[] Data)> AlbumSongs(byte[] file)
+        {
+            var songs = new System.Collections.Generic.List<(string Name, byte[] Data)>();
+            if (!Driver.MUCOM.MucoStreamSong.IsAlbum(file)) return songs;
+            try
+            {
+                for (int i = 0; i < MucPlayground.Opl4Album.Count(file); i++)
+                {
+                    byte[] song = MucPlayground.Opl4Album.Song(file, i, out _);
+                    string name = Path.GetFileName(MucPlayground.Opl4Album.Name(file, i).Replace('\\', '/').Replace("\0", ""));
+                    if (name.Length == 0) name = "song " + (i + 1);
+                    if (!name.EndsWith(".mub", StringComparison.OrdinalIgnoreCase)) name += ".mub";
+                    songs.Add((name, song ?? Array.Empty<byte>()));     // (a damaged one stays in the list and does not play)
+                }
+            }
+            catch (Exception e) when (e is ArgumentException or IndexOutOfRangeException or OverflowException) { return new(); }
+            return songs;
+        }
+
+        // A stream MUB (msPs) on the chips it is for: an OPL4 with the MSX's PSG and an SCC, the YM2608
+        // and MSX-MUSIC of an OPL4 MML song's other rows, or a #mucomsx song's own chips. Their
+        // levels are LoadMub's.
+        private static MusicEngineSession LoadMucoStream(Driver.MUCOM.MucoStreamSong.Source song, uint samplingBuffer,
+            string sourcePath, EnmFileFormat format)
+        {
+            Driver.MUCOM.MucoStream driver = new(song);
+            MucPlayground.Opl4Playback stream = driver.Stream;
+            if (stream == null) { LastLoadError = driver.Error; return null; }
+            var (setting, chipRegister, mds, sampleRate) = NewCommon(samplingBuffer);
+            driver.setting = setting;
+            var chips = new System.Collections.Generic.List<MDSound.MDSound.Chip>();
+            var names = new System.Collections.Generic.List<string>();
+            string notice = song.Notice;
+            int MsxLevel(int saved) => stream.HasOpna && saved == 0 ? -20 : saved;
+            if (stream.HasOpl4)
+            {
+                MDSound.ymf278b opl4 = new();
+                byte[] rom = Driver.MUCOM.MucoStreamSong.Rom(out bool free);
+                if (free && stream.RomTones) notice = (notice == string.Empty ? notice : notice + "; ") + "yrw801.rom not found: its tones are a free GM set's";
+                chips.Add(new() {type=MDSound.MDSound.enmInstrumentType.YMF278B,ID=0,Instrument=opl4,
+                    Update=opl4.Update,Start=opl4.Start,Stop=opl4.Stop,Reset=opl4.Reset,SamplingRate=sampleRate,
+                    Volume=setting.balance.YMF278BVolume,Clock=33_868_800,
+                    Option=rom == null ? null : new object[] { (Func<string, Stream>)(_ => new MemoryStream(rom)) }});names.Add("YMF278B (OPL4)");
+            }
+            if (stream.HasOpna) { chips.Add(MakeYM2608(setting, new MDSound.ym2608(), 0, sourcePath)); names.Add("YM2608"); }
+            if (stream.HasOpll)
+            {
+                MDSound.emu2413 opll = new();
+                chips.Add(new() {type=MDSound.MDSound.enmInstrumentType.YM2413emu,ID=0,Instrument=opll,
+                    Update=opll.Update,Start=opll.Start,Stop=opll.Stop,Reset=opll.Reset,SamplingRate=sampleRate,
+                    Volume=MsxLevel(setting.balance.YM2413Volume),Clock=3_579_545});names.Add("YM2413 (MSX-MUSIC)");
+            }
+            if (stream.HasPsg)
+            {
+                MDSound.ay8910 ay = new();
+                chips.Add(new() {type=MDSound.MDSound.enmInstrumentType.AY8910,ID=0,Instrument=ay,
+                    Update=ay.Update,Start=ay.Start,Stop=ay.Stop,Reset=ay.Reset,SamplingRate=sampleRate,
+                    Volume=MsxLevel(setting.balance.AY8910Volume),Clock=1_789_773 / 2});names.Add("AY8910 (MSX PSG)");
+            }
+            if (stream.HasScc)
+            {
+                MDSound.K051649 scc = new();
+                chips.Add(new() {type=MDSound.MDSound.enmInstrumentType.K051649,ID=0,Instrument=scc,
+                    Update=scc.Update,Start=scc.Start,Stop=scc.Stop,Reset=scc.Reset,SamplingRate=sampleRate,
+                    Volume=MsxLevel(setting.balance.K051649Volume),Clock=1_789_773,
+                    Option=stream.HasOpl4 ? null : new object[] { "mucom-exact-clock" }});names.Add(stream.SccPlus ? "K052539 (SCC+)" : "K051649 (SCC)");
+            }
+            if (chips.Count == 0) { LastLoadError = "This .mub plays no sound chip."; return null; }
+            mds.Init(sampleRate, samplingBuffer, chips.ToArray());
+            chipRegister.initChipRegister(chips.ToArray());
+            if (!driver.init(song.Mub, chipRegister, EnmModel.VirtualModel, new[] { EnmChip.Unuse }, 0, 0)) return null;
+            var session = CreateSession(setting, chipRegister, mds, sampleRate, driver, chips, format, string.Join(" + ", names));
+            session.UsesK052539SccPlus = stream.HasScc && stream.SccPlus;
+            session.Notice = notice;
             return session;
         }
 

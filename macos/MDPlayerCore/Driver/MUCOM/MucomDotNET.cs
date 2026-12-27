@@ -5,9 +5,12 @@ using mucomDotNET.Driver;
 
 namespace MDPlayer.Driver.MUCOM
 {
+    // A driver that counts a song's passes itself: PassLimit 0 plays on, 2 ends after the second pass.
+    public interface IScorePasses { uint PassLimit { get; set; } }
+
     // Thin cross-platform adapter around the official mucomDotNET driver.  MUC source is
     // compiled to an in-memory MUB before this same driver receives it.
-    public sealed class MucomDotNET : baseDriver
+    public sealed class MucomDotNET : baseDriver, IScorePasses
     {
         public const uint OPNABaseClock = 7_987_200;
         public const uint OPNBBaseClock = 8_000_000;
@@ -284,7 +287,7 @@ namespace MDPlayer.Driver.MUCOM
         private Stream OpenSiblingFile(string requestedName)
             => OpenSiblingFile(SourcePath, requestedName);
 
-        private static Stream OpenSiblingFile(string sourcePath, string requestedName)
+        internal static Stream OpenSiblingFile(string sourcePath, string requestedName)
         {
             try
             {

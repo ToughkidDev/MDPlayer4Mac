@@ -36,6 +36,12 @@ Last updated: 2026-10-20
   `.m3u` files open as playlists, expanding the supported music files at relative paths into
   the current playlist.
 
+## Next version
+
+- Plays the OPL4 MML songs of MUCPlayground (`OP3A`–`OP3L`, `WAVA`–`WAVX`, `RHTM` and `ADPB` rows) and MUC files with the `#opl4` tag.
+- Opens the stream MUBs (`msPs`) and `.mua` albums that MUCPlayground saves. A MUB that left its samples in an `.o4w` package or a `#pcm` bank reads them from that file in the same folder.
+- See [Songs of MUCPlayground](#songs-of-mucplayground) for the formats and limits.
+
 ## v0.2.3
 
 - Supports dedicated five-channel SCC/SCC+ note scores in `msPb0102`: `SCCA`–`SCCE`, inline `@W` waves and SCWD banks, including the independent fifth wave and linear volume.
@@ -185,7 +191,7 @@ The extensions that can be opened or dropped in the UI are as follows.
 
 ```text
 .vgm  .vgz  .xgm  .xgz  .sid  .mnd  .zms  .zmd
-.mdx  .mdr  .mdl  .mub  .muc  .mml  .m  .m2  .mz
+.mdx  .mdr  .mdl  .mub  .mua  .muc  .mml  .m  .m2  .mz
 .mus  .o  .ox  .oy  .mgs  .msd  .bgm  .nrd  .ndp  .mid  .rcp  .rcs
 .opi  .ovi  .ozi  .mpi  .mvi  .mzi
 .nsf  .gbs  .hes  .s98  .ay  .zgm
@@ -240,7 +246,7 @@ The extensions that can be opened or dropped in the UI are as follows.
   at playback time. For MUC files that specify external data such as `#voice`, `#pcm`, or
   `#@pcm`, those files must be placed in the same folder as the MUC.
 - MUC source files must be smaller than 60,000 bytes, as the MUCOM88 format requires. A MUC of
-  60,000 bytes or more is not compiled; the status bar shows an error with its size. Existing `.mub` files are not limited.
+  60,000 bytes or more is not compiled; the status bar shows an error with its size. Existing `.mub` files and OPL4 MML songs are not limited.
 - MUCOM88 portamento takes its length after the first note: `{c4>c}`. The `{c>c}4` form used in the
   MUCEdit manual (length after `}`) is moved to `{c4>c}` in memory just before compiling, so both
   play the same. The MUC file itself is not changed, and a first note that already has a length is
@@ -453,6 +459,24 @@ compatible package later.
 In-memory compilation of MUC containing native `MSX` parts is also supported. The behavior and
 approximation limits of `@I`, `@W`, `pe`, and `#PCMInvert`, and the regression tests, are
 documented in the [MSX playback guide](docs/MSX-PLAYBACK.md).
+
+## Songs of MUCPlayground
+
+The player supports what [MUCPlayground](https://github.com/ToughkidDev/MUCOMSX/tree/main/MUCPlayground) added to MUC.
+The compiler and converter are MUCPlayground's own sources ([MucoOpl4](MucoOpl4/README.md)); this player's chip emulators make the sound.
+
+| File | How it plays |
+| --- | --- |
+| An OPL4 MML song (a MUC with `OP3`, `WAV`, `RHTM` or `ADPB` rows, `#opl4wav` or `#opl4wavs`) | Compiled in memory and played on the OPL4, together with the YM2608 and MSX chips if it has rows for them |
+| A MUC with the `#opl4` tag | Converted to the OPL4, the MSX PSG and the SCC |
+| A MUC with the `#mucomsx` tag | As it plays without the tag, which only sets the format MUCPlayground saves |
+| A stream MUB (`msPs` 0100–0105, 0200, 0201) | As it was saved |
+| An album (`.mua`) | Its songs go into the playlist |
+
+- Keep the wav, `.fui`, `.o4w`, `#pcm` bank and voice files a song uses in the song's folder. If the file of a MUB's outside samples is missing, those samples are silent and the status line names the file.
+- The OPL4's ROM tones (the drums of `RHTM`, the GM tones of `WAV` rows) come from `yrw801.rom` in the Drivers folder. Without it the app uses a free GM set that it carries: the same instruments at the same pitch, but not Yamaha's sound.
+- Errors in a song show their line and column in the status line. A song with both `#opl4` and `#mucomsx` is refused, as in MUCPlayground.
+- Editing, saving MUBs and making albums are not in this app. Use MUCPlayground for them.
 
 ## License
 

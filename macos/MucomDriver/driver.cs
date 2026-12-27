@@ -538,6 +538,9 @@ namespace mucomDotNET.Driver
             }
         }
 
+        // -> how many samples from here (up to max) have been passed over because no tick is due in them
+        public int Idle(int max) => work.Status < 0 || music2 == null ? 0 : music2.Idle(max);
+
         public void Rendering()
         {
             if (work.Status < 0) return;

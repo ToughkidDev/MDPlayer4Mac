@@ -1658,7 +1658,7 @@ namespace MDPlayer.UI
         private static readonly string[] SupportedMusicExtensions =
         {
             ".vgm", ".vgz", ".xgm", ".xgz", ".sid", ".mnd", ".mgs", ".zms", ".zmd", ".mdx",
-            ".mdr", ".mdl", ".mub", ".muc", ".mml", ".m", ".m2", ".mz", ".mus", ".o", ".ox", ".oy", ".msd", ".bgm", ".nrd", ".ndp", ".opi", ".ovi", ".ozi", ".mpi", ".mvi", ".mzi", ".mid", ".rcp", ".rcs", ".nsf", ".gbs", ".hes", ".s98", ".ay", ".zgm",
+            ".mdr", ".mdl", ".mub", ".mua", ".muc", ".mml", ".m", ".m2", ".mz", ".mus", ".o", ".ox", ".oy", ".msd", ".bgm", ".nrd", ".ndp", ".opi", ".ovi", ".ozi", ".mpi", ".mvi", ".mzi", ".mid", ".rcp", ".rcs", ".nsf", ".gbs", ".hes", ".s98", ".ay", ".zgm",
             ".wav", ".aif", ".aiff", ".mp3", ".m4a", ".aac", ".flac", ".ogg",
         };
 
@@ -1921,9 +1921,9 @@ namespace MDPlayer.UI
                             extendedTitle = null;
                             continue;
                         }
-                        entries.Add(new PlaylistEntry(await File.ReadAllBytesAsync(resolvedPath),
+                        AddPlaylistFile(entries, await File.ReadAllBytesAsync(resolvedPath),
                             string.IsNullOrWhiteSpace(extendedTitle) ? Path.GetFileName(resolvedPath) : extendedTitle,
-                            resolvedPath));
+                            resolvedPath);
                         extendedTitle = null;
                     }
                     continue;
@@ -1934,9 +1934,24 @@ namespace MDPlayer.UI
                 await stream.CopyToAsync(ms);
                 string? sourcePath = file.Path.IsFile ? file.Path.LocalPath : null;
                 if (sourcePath != null && !seenSourcePaths.Add(sourcePath)) continue;
-                entries.Add(new PlaylistEntry(ms.ToArray(), file.Name, sourcePath));
+                AddPlaylistFile(entries, ms.ToArray(), file.Name, sourcePath);
             }
             return entries;
+        }
+
+        // An album of stream MUBs (.mua) goes in as its songs, each the .mub it was. Their paths
+        // are beside the album, where a song looks for samples it does not hold itself.
+        private static void AddPlaylistFile(System.Collections.Generic.List<PlaylistEntry> entries, byte[] bytes, string name, string? sourcePath)
+        {
+            var songs = MusicEngine.AlbumSongs(bytes);
+            if (songs.Count == 0)
+            {
+                entries.Add(new PlaylistEntry(bytes, name, sourcePath));
+                return;
+            }
+            string? folder = sourcePath == null ? null : Path.GetDirectoryName(sourcePath);
+            foreach (var (songName, song) in songs)
+                entries.Add(new PlaylistEntry(song, songName, folder == null ? null : Path.Combine(folder, songName)));
         }
 
         private void RefreshPlaylistPanel()
@@ -2197,7 +2212,7 @@ namespace MDPlayer.UI
                         Patterns = new[]
                         {
                             "*.vgm", "*.vgz", "*.xgm", "*.xgz", "*.sid", "*.mnd", "*.mgs", "*.zms", "*.zmd",
-                            "*.mdx", "*.mdr", "*.mdl", "*.mub", "*.muc", "*.mml", "*.m", "*.m2", "*.mz", "*.mus", "*.o", "*.ox", "*.oy", "*.msd", "*.bgm", "*.nrd", "*.mid", "*.rcp", "*.rcs", "*.nsf", "*.gbs", "*.hes", "*.s98", "*.ay", "*.zgm", "*.m3u",
+                            "*.mdx", "*.mdr", "*.mdl", "*.mub", "*.mua", "*.muc", "*.mml", "*.m", "*.m2", "*.mz", "*.mus", "*.o", "*.ox", "*.oy", "*.msd", "*.bgm", "*.nrd", "*.mid", "*.rcp", "*.rcs", "*.nsf", "*.gbs", "*.hes", "*.s98", "*.ay", "*.zgm", "*.m3u",
                         },
                     },
                     FilePickerFileTypes.All,
@@ -2567,7 +2582,7 @@ namespace MDPlayer.UI
         {
             // MUC/MUB use score passes. Other formats keep their original
             // file loop point, including zero for a non-looping file.
-            if (session.Driver is MDPlayer.Driver.MUCOM.MucomDotNET mucom)
+            if (session.Driver is MDPlayer.Driver.MUCOM.IScorePasses mucom)
                 mucom.PassLimit = loopEnabled ? 0u : 2u;
             else
                 session.Driver.LoopCounter = loopEnabled ? fileLoopCounter : 0;

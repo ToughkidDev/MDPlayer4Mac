@@ -3,3 +3,5 @@ vgmplay      - GPL.txt
 libsidplayfp - GPL.txt
 sidplayfp    - GPL.txt
 mucom88torym2612 - MIT
+FluidR3Mono (macos/MucoOpl4/Assets/opl4-gm-free.rom) - FluidR3Mono-MIT.txt
+OPL4 GM instrument table (MucoOpl4)                    - yrw801-table-BSD.txt

@@ -1,5 +1,24 @@
 # MUC and MUB playback on MDPlayer4Mac
 
+## Songs of MUCPlayground: OPL4 MML, `#opl4`, stream MUBs
+
+`MucoOpl4` holds MUCPlayground's compiler for OPL4 MML, its `#opl4` converter and its stream reader,
+copied unchanged (see [its README](../MucoOpl4/README.md)). `MDPlayerCore/Driver/MUCOM/MucoStream.cs`
+plays the stream on this player's chips; `MusicEngine.LoadMuc` and `LoadMub` send songs there.
+
+- A MUC with `OP3`, `WAV`, `RHTM` or `ADPB` rows, `#opl4wav` or `#opl4wavs` compiles to `msPs` 0101 or 0102.
+- A MUC with `#opl4` compiles as before and is converted; it keeps the tick times of its own driver.
+- `#mucomsx` changes nothing here: the song plays through the driver of the section below.
+- `.mub` files of `msPs` 0100–0105, 0200 and 0201 play as they were saved. For 0103, 0104, 0105 and 0201
+  `OutsideSamples.cs` first puts back the samples from the package or bank beside the file. A missing or
+  changed file leaves those samples silent and is named in the session's `Notice`.
+- `.mua` albums (`msPa`) go into the playlist as their songs.
+- Chip levels are those of the other MUC and MUB songs. `PassLimit` works as in `MucomDotNET`.
+
+`MsxPlaybackTests/Opl4SongTests.cs` compares the compiled bytes with files that MUCPlayground saved
+(`EngineSmokeTest/testdata/opl4`) and covers samples kept outside, passes, speed, errors, damaged files
+and albums.
+
 ## v0.3.10 and MucoMSX v1.6.0
 
 Open a MUC with its companion banks in the same folder. The app compiles it

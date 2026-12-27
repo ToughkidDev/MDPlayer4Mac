@@ -17,5 +17,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MDPlayerCore" />
     <InternalsVisibleTo Include="MucoNativeTests" />
+    <InternalsVisibleTo Include="MDPlayer.MucoOpl4" />
   </ItemGroup>
 </Project>

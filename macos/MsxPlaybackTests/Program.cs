@@ -24,6 +24,7 @@ ModernPlaybackTests.Run(Check,fixtures);
 MucoMsxEngineTests.Run(Check,fixtures);
 Scc5Tests.Run(Check,fixtures);
 Opl4SampleRamTests.Run(Check);
+Opl4SongTests.Run(Check,Path.Combine(fixtures,"../opl4"));
 MsxChipUsageTests.Run(Check,fixtures);
 CurrentCompatibilityTests.Run(Check,fixtures);
 var corpus=Directory.GetFiles(fixtures,"*.mub");

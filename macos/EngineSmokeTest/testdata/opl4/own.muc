@@ -1,0 +1,15 @@
+#mucomsx
+#title own
+#composer tests
+#voice voice.dat
+#pcm TEST.BIN
+; the YM2608, its ADPCM, the MSX PSG and SCC, and a repeat
+
+  @W7:{100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,-100,-100,-100,-100,-100,-100,-100,-100,-100,-100,-100,-100,-100,-100,-100,-100}
+
+A t180 @1 v12 o4 l8 L c e g > c < g e
+D v12 o4 l8 L e4 g4 r4
+K @1 v200 o1 l4 L c r e
+MSXD @0 v11 o3 l4 L c g c
+MSXA @5 v11 o3 l2 L c l4 g
+SCCA @7 v11 o4 l4 L e c r

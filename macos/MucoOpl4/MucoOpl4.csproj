@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The OPL4 MML compiler, the #opl4 converter and the stream MUB (msPs) player of MUCPlayground
+    (https://github.com/ToughkidDev/MUCOMSX, MUCPlayground/src/Engine). Engine/*.cs are copies of
+    those files, unchanged: edit them there and copy them here (README.md).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>MDPlayer.MucoOpl4</AssemblyName>
+    <RootNamespace>MucPlayground</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);CS0168;CS0219;CS0162;CS0414;CS0649;CS8981</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MDSound/MDSound.csproj" />
+    <ProjectReference Include="../MucoNative/MucoNative.csproj" />
+    <ProjectReference Include="../MucomCompiler/MucomCompiler.csproj" />
+    <ProjectReference Include="../MucomDriver/MucomDriver.csproj" />
+    <ProjectReference Include="../ThirdParty/mucomDotNET/Common_NET5/Common_NET6.csproj" />
+    <Reference Include="musicDriverInterface">
+      <HintPath>../ThirdParty/mucomDotNET/Common_NET5/musicDriverInterface.dll</HintPath>
+    </Reference>
+    <EmbeddedResource Include="../ThirdParty/mucomDotNET/mucomDotNETCompiler/lang/*.txt" LogicalName="lang/%(Filename)%(Extension)" WithCulture="false" />
+    <!-- Heard in place of the OPL4's own ROM (Yamaha's yrw801.rom) when the user has none. -->
+    <EmbeddedResource Include="Assets/opl4-gm-free.rom" LogicalName="opl4-gm-free.rom" />
+    <InternalsVisibleTo Include="MDPlayerCore" />
+    <InternalsVisibleTo Include="MsxPlaybackTests" />
+  </ItemGroup>
+</Project>

@@ -85,6 +85,7 @@ namespace mucomDotNET.Driver
                 SSGOFF();
                 WORKINIT();
                 markedPages.Clear();
+                timersRun = false;
                 completedPasses = work.nowLoopCounter = 0;
                 loopingPages = work.soundWork.CHDAT.SelectMany(chip => chip)
                     .Where(channel => channel != null)
@@ -167,6 +168,34 @@ namespace mucomDotNET.Driver
             }
         }
 
+        // The samples (up to max) in which no tick is due are taken at once: only the timers run
+        // that are running, one sample at a time, so that their counts stay the same to the last
+        // bit. When one of them is due the timers have run for the next Rendering, which plays it.
+        private bool timersRun;
+
+        public int Idle(int max)
+        {
+            lock (work.SystemInterrupt)
+            {
+                if (work.Status == 0 || work.resetPlaySync || timersRun) return 0;
+                FMTimer[] all = { work.timerOPNA1, work.timerOPNA2, work.timerOPNB1, work.timerOPNB2, work.timerOPM };
+                if (work.currentTimer < 0 || work.currentTimer >= all.Length) return 0;
+                FMTimer due = all[work.currentTimer];
+                if ((due.StatReg & 3) != 0) return 0;
+                FMTimer[] running = all.Where(t => (t.TimerReg & 3) != 0).ToArray();
+                if (!running.Contains(due)) return 0;
+                int n = 0;
+                while (n < max)
+                {
+                    foreach (FMTimer t in running) t.timer();
+                    if ((due.StatReg & 3) != 0) { timersRun = true; break; }
+                    n++;
+                }
+                work.timeCounter += (ulong)n;
+                return n;
+            }
+        }
+
         public void Rendering()
         {
             if (work.Status == 0) return;
@@ -182,11 +211,15 @@ namespace mucomDotNET.Driver
                     WriteRegister(0, dat);
                 }
 
-                work.timerOPNA1.timer();
-                work.timerOPNA2.timer();
-                work.timerOPNB1.timer();
-                work.timerOPNB2.timer();
-                work.timerOPM.timer();
+                if (timersRun) timersRun = false;
+                else
+                {
+                    work.timerOPNA1.timer();
+                    work.timerOPNA2.timer();
+                    work.timerOPNB1.timer();
+                    work.timerOPNB2.timer();
+                    work.timerOPM.timer();
+                }
 
                 //Console.WriteLine("CurrentTimer:{0}", work.currentTimer);
 
