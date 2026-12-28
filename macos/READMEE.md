@@ -474,6 +474,7 @@ The compiler and converter are MUCPlayground's own sources ([MucoOpl4](MucoOpl4/
 | An album (`.mua`) | Its songs go into the playlist |
 
 - Keep the wav, `.fui`, `.o4w`, `#pcm` bank and voice files a song uses in the song's folder. If the file of a MUB's outside samples is missing, those samples are silent and the status line names the file.
+- The tables (`?VE` `?KE` `?PE` `?KT`), OPL voices and instrument commands of an `.o4w` package work as in MUCPlayground. A song with `#opl4wavs` does not read its `#opl3voice` files.
 - The OPL4's ROM tones (the drums of `RHTM`, the GM tones of `WAV` rows) come from `yrw801.rom` in the Drivers folder. Without it the app uses a free GM set that it carries: the same instruments at the same pitch, but not Yamaha's sound.
 - Errors in a song show their line and column in the status line. A song with both `#opl4` and `#mucomsx` is refused, as in MUCPlayground.
 - Editing, saving MUBs and making albums are not in this app. Use MUCPlayground for them.

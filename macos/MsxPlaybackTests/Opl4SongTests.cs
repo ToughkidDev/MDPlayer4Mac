@@ -31,6 +31,7 @@ internal static class Opl4SongTests
             ("kpick-mda", new[] { Chip.YMF278B, Chip.YM2608 }, true),
             ("pack", new[] { Chip.YMF278B }, true),
             ("rhythm", new[] { Chip.YMF278B }, false),
+            ("texts", new[] { Chip.YMF278B }, true),      // a package with tables, OPL voices and commands (3.00)
             ("y-psg", new[] { Chip.YMF278B, Chip.AY8910 }, false),
             ("tag", new[] { Chip.YMF278B, Chip.AY8910, Chip.K051649 }, true),
             ("own", new[] { Chip.YM2608, Chip.YM2413emu, Chip.AY8910, Chip.K051649 }, true),

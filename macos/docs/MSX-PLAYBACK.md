@@ -7,6 +7,7 @@ copied unchanged (see [its README](../MucoOpl4/README.md)). `MDPlayerCore/Driver
 plays the stream on this player's chips; `MusicEngine.LoadMuc` and `LoadMub` send songs there.
 
 - A MUC with `OP3`, `WAV`, `RHTM` or `ADPB` rows, `#opl4wav` or `#opl4wavs` compiles to `msPs` 0101 or 0102.
+  An `.o4w` package may be of format 1.00, 2.00 or 3.00 (tables, OPL voices and instrument commands).
 - A MUC with `#opl4` compiles as before and is converted; it keeps the tick times of its own driver.
 - `#mucomsx` changes nothing here: the song plays through the driver of the section below.
 - `.mub` files of `msPs` 0100–0105, 0200 and 0201 play as they were saved. For 0103, 0104, 0105 and 0201
