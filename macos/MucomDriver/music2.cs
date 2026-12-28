@@ -2662,6 +2662,8 @@ namespace mucomDotNET.Driver
             }
 
             if (work.soundWork.PVMODE == 0) return;
+            // (a MUB without its PCM bank, or a number that the bank does not have: the volume stays)
+            if (work.pcmTables?[work.soundWork.currentChip] == null || a >= work.pcmTables[work.soundWork.currentChip].Length) return;
 
             work.pg.volume = (byte)work.pcmTables[work.soundWork.currentChip][a].Item2[3];
         }
@@ -2681,6 +2683,8 @@ namespace mucomDotNET.Driver
             }
 
             if (work.soundWork.PVMODE == 0) return;
+            // (a MUB without its PCM bank, or a number that the bank does not have: the volume stays)
+            if (work.pcmTables?[work.soundWork.currentChip] == null || a >= work.pcmTables[work.soundWork.currentChip].Length) return;
 
             work.pg.volume = (byte)work.pcmTables[work.soundWork.currentChip][a].Item2[3];
         }
