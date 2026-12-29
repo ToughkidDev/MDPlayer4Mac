@@ -470,7 +470,9 @@ Xcode가 처리함. 번들 구성은 릴리즈 워크플로와 같음.
   필요하면 VS Code나 Rider의 .NET 디버거를 실행 중인 프로세스에 연결하면 됨
 - 앱 버전은 타깃의 General 탭(`MARKETING_VERSION`)에서 바꿈
 - `macos/` 아래를 바꿔 브랜치에 푸시하면 `.github/workflows/xcode-build.yml`이 macOS 러너에서
-  Debug/Release를 `xcodebuild`로 빌드하고, 번들 구성·서명 검증과 15초 실행 확인까지 함
+  Debug/Release를 `xcodebuild`로 빌드하고, 번들 구성·서명 검증과 15초 실행 확인까지 함.
+  기본은 Intel 맥이며, 배포와 같은 arm64 앱을 빌드해 검증하고 실행 확인은 x86_64 빌드로 함.
+  Actions의 Run workflow에서 arm64 맥을 고르면 arm64 앱을 그대로 실행해 봄
 
 ## 릴리즈
 

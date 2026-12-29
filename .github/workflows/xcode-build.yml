@@ -3,6 +3,11 @@ name: Xcode build
 # Builds macos/MDPlayer4Mac.xcodeproj with xcodebuild on branch pushes that touch the
 # macOS port. Tag pushes are not matched (only `branches` is filtered), so this never
 # overlaps with release-macos.yml.
+#
+# The jobs run on Intel Macs by default: GitHub gave no arm64 Mac to any run from
+# 2026-12-22 to 12-28. The app that ships is arm64 and is built and verified on either;
+# an Intel Mac cannot start it, so there the launch test uses an x86_64 build of the
+# same project. "Run workflow" can pick an arm64 Mac instead.
 on:
   push:
     branches:
@@ -11,10 +16,20 @@ on:
       - "macos/**"
       - ".github/workflows/xcode-build.yml"
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Mac to build on (macos-15 and macos-26 are arm64)"
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-26-intel
+          - macos-15
+          - macos-26
 
 jobs:
   xcodebuild:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     strategy:
       fail-fast: false
       matrix:
@@ -37,7 +52,9 @@ jobs:
           -project macos/MDPlayer4Mac.xcodeproj
           -scheme MDPlayer4Mac
           -configuration ${{ matrix.configuration }}
+          -destination "generic/platform=macOS"
           -derivedDataPath build/DerivedData
+          ONLY_ACTIVE_ARCH=NO
           build
 
       - name: Verify app bundle
@@ -49,11 +66,28 @@ jobs:
           test -x "$APP/Contents/MacOS/MDPlayer4Mac"
           test -f "$APP/Contents/MacOS/libMDPlayerForceTouch.dylib"
           test -f "$APP/Contents/Resources/MDPlayer4Mac.icns"
+          lipo "$APP/Contents/MacOS/MDPlayer4Mac" -verify_arch arm64
+          lipo "$APP/Contents/MacOS/libMDPlayerForceTouch.dylib" -verify_arch arm64
           codesign --verify --deep --strict --verbose=2 "$APP"
+
+      - name: Build an x86_64 app for the launch test
+        if: runner.arch == 'X64'
+        run: >-
+          xcodebuild
+          -project macos/MDPlayer4Mac.xcodeproj
+          -scheme MDPlayer4Mac
+          -configuration ${{ matrix.configuration }}
+          -destination "generic/platform=macOS"
+          -derivedDataPath build/DerivedData-x86_64
+          ARCHS=x86_64
+          ONLY_ACTIVE_ARCH=NO
+          build
 
       - name: Launch smoke test
         run: |
-          APP="build/DerivedData/Build/Products/${{ matrix.configuration }}/MDPlayer4Mac.app"
+          DERIVED="build/DerivedData${{ runner.arch == 'X64' && '-x86_64' || '' }}"
+          APP="$DERIVED/Build/Products/${{ matrix.configuration }}/MDPlayer4Mac.app"
+          file "$APP/Contents/MacOS/MDPlayer4Mac"
           "$APP/Contents/MacOS/MDPlayer4Mac" > launch.log 2>&1 &
           PID=$!
           sleep 15
@@ -69,7 +103,7 @@ jobs:
   audio-files:
     # AudioToolbox decoding (WAV/AIFF/M4A/AAC/FLAC/MP3) only exists on macOS, so the
     # audio-file decoders are checked here with generated test tones.
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
 
     steps:
       - name: Check out source

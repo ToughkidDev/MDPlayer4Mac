@@ -132,13 +132,19 @@
           CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The bridge has to match the app: Apple Silicon unless an Intel build is asked for. -->
+  <PropertyGroup>
+    <ForceTouchArch>arm64</ForceTouchArch>
+    <ForceTouchArch Condition="'$(RuntimeIdentifier)' == 'osx-x64'">x86_64</ForceTouchArch>
+  </PropertyGroup>
+
   <Target Name="BuildForceTouchMonitor"
           BeforeTargets="CoreCompile"
           Condition="$([MSBuild]::IsOSPlatform('OSX'))"
           Inputs="$(MSBuildProjectDirectory)\Native\ForceTouchMonitor.m"
           Outputs="$(IntermediateOutputPath)ForceTouch\libMDPlayerForceTouch.dylib">
     <MakeDir Directories="$(IntermediateOutputPath)ForceTouch" />
-    <Exec Command="xcrun clang -dynamiclib -arch arm64 -fobjc-arc -framework AppKit &quot;$(MSBuildProjectDirectory)/Native/ForceTouchMonitor.m&quot; -o &quot;$(IntermediateOutputPath)ForceTouch/libMDPlayerForceTouch.dylib&quot;" />
+    <Exec Command="xcrun clang -dynamiclib -arch $(ForceTouchArch) -fobjc-arc -framework AppKit &quot;$(MSBuildProjectDirectory)/Native/ForceTouchMonitor.m&quot; -o &quot;$(IntermediateOutputPath)ForceTouch/libMDPlayerForceTouch.dylib&quot;" />
   </Target>
 
 </Project>

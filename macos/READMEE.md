@@ -385,7 +385,9 @@ file, `osx-arm64`) and places the output in `MDPlayer4Mac.app/Contents/MacOS`. X
 - Change the app version in the target's General tab (`MARKETING_VERSION`)
 - When changes under `macos/` are pushed to a branch, `.github/workflows/xcode-build.yml` builds
   Debug/Release with `xcodebuild` on a macOS runner, and also verifies the bundle layout and
-  signing and performs a 15-second launch check
+  signing and performs a 15-second launch check. It uses an Intel Mac by default: the arm64 app
+  is built and verified there, and the launch check uses an x86_64 build. Pick an arm64 Mac in
+  Run workflow on the Actions tab to launch the arm64 app itself
 
 ## Releases
 

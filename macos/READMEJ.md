@@ -340,7 +340,9 @@ Xcodeが処理する。バンドル構成はリリースワークフローと同
   必要な場合は、VS CodeやRiderの.NETデバッガーを実行中のプロセスにアタッチすればよい
 - アプリのバージョンはターゲットのGeneralタブ(`MARKETING_VERSION`)で変更する
 - `macos/` 以下を変更してブランチにプッシュすると、`.github/workflows/xcode-build.yml` がmacOSランナー上で
-  Debug/Releaseを `xcodebuild` でビルドし、バンドル構成・署名の検証と15秒間の起動確認まで行う
+  Debug/Releaseを `xcodebuild` でビルドし、バンドル構成・署名の検証と15秒間の起動確認まで行う。
+  既定はIntel Macで、配布と同じarm64アプリをビルドして検証し、起動確認はx86_64ビルドで行う。
+  ActionsのRun workflowでarm64のMacを選ぶと、arm64アプリをそのまま起動して確認する
 
 ## リリース
 
