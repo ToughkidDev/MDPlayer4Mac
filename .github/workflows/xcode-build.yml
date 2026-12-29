@@ -100,6 +100,27 @@ jobs:
             exit 1
           fi
 
+  universal-app:
+    # The app as release-macos.yml makes it, so that a release does not find out first.
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build the universal app
+        run: macos/tools/make-universal-app.sh 0.0.0 build/universal
+
+      - name: Launch packaged app
+        run: macos/tools/launch-check.sh build/universal/verified/MDPlayer4Mac.app
+
   audio-files:
     # AudioToolbox decoding (WAV/AIFF/M4A/AAC/FLAC/MP3) only exists on macOS, so the
     # audio-file decoders are checked here with generated test tones.

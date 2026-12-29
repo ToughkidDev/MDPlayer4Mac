@@ -182,7 +182,7 @@ Last updated: 2026-10-20
 - Channel view size switching: 25% / 50% / 75% / 100% (default 75%)
 - Windows-version settings window layout and About screen. Currently the settings actually
   wired up center on Output.
-- Pushing a tag automatically builds the macOS app for Apple Silicon and uploads it to GitHub
+- Pushing a tag automatically builds the universal macOS app (Apple Silicon and Intel) and uploads it to GitHub
   Release.
 
 ## Supported formats
@@ -391,17 +391,20 @@ file, `osx-arm64`) and places the output in `MDPlayer4Mac.app/Contents/MacOS`. X
 
 ## Releases
 
-Pushing a `v*` tag makes `.github/workflows/release-macos.yml` build a self-contained app for
-Apple Silicon and attach it to the Release.
+Pushing a `v*` tag makes `.github/workflows/release-macos.yml` build a self-contained universal
+app, for Apple Silicon and Intel Macs, and attach it to the Release.
 
 ```bash
 git tag v0.2.3
 git push origin v0.2.3
 ```
 
-The output is `MDPlayer4Mac-osx-arm64.zip`. Unzipping it yields a single `MDPlayer4Mac.app`
+The output is `MDPlayer4Mac-osx-universal.zip` (up to v0.3.10 it was
+`MDPlayer4Mac-osx-arm64.zip`, for Apple Silicon only). Unzipping it yields a single `MDPlayer4Mac.app`
 bundle. The .NET runtime, Avalonia, the Force Touch dylib, and the app icon are included in the
-bundle.
+bundle. It holds one executable for each kind of Mac, and a small universal executable opens the
+one that fits. `macos/tools/make-universal-app.sh 0.3.10 <new folder>` makes the same app by hand.
+The Xcode project builds the arm64 app only.
 
 ## Gatekeeper notes
 
@@ -410,7 +413,7 @@ notarization have not been done yet, so when first launched on another Mac, Gate
 a warning that the developer cannot be verified. This is expected behavior with the current
 distribution method.
 
-Only use `MDPlayer4Mac-osx-arm64.zip` downloaded from this repository's
+Only use `MDPlayer4Mac-osx-universal.zip` (`MDPlayer4Mac-osx-arm64.zip` for older versions) downloaded from this repository's
 [GitHub Release](https://github.com/ToughkidDev/MDPlayer4Mac/releases). Do not apply the methods
 below to apps whose origin is uncertain.
 

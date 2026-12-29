@@ -285,7 +285,7 @@ WinForms 코드는 저장소의 `MDPlayer/`에 그대로 두고, macOS 쪽 코�
 - 다음 곡 자동 재생, 반복/랜덤 재생, 재생 속도 조절, 자동 재생
 - 채널 뷰 크기 전환: 25% / 50% / 75% / 100% (기본 75%)
 - Windows판 설정 창 구성과 About 화면. 현재 실제로 연결된 설정은 Output 중심임.
-- 릴리스 준비 커밋(버전과 변경 사항 문서)이나 태그를 푸시하면 Apple Silicon용 macOS 앱을 자동으로 빌드해 GitHub Release에 올림.
+- 릴리스 준비 커밋(버전과 변경 사항 문서)이나 태그를 푸시하면 유니버설(Apple Silicon, Intel) macOS 앱을 자동으로 빌드해 GitHub Release에 올림.
 
 ## 지원 포맷
 
@@ -476,7 +476,8 @@ Xcode가 처리함. 번들 구성은 릴리즈 워크플로와 같음.
 
 ## 릴리즈
 
-`.github/workflows/release-macos.yml`이 Apple Silicon용 자체 포함 앱을 빌드해 Release에 첨부함.
+`.github/workflows/release-macos.yml`이 Apple Silicon과 Intel 맥에서 모두 실행되는 유니버설 자체 포함
+앱을 빌드해 Release에 첨부함.
 시작하는 방법은 두 가지임.
 
 - `MDPlayer4Mac` 브랜치에 푸시할 때, `macos/MDPlayerUI/MDPlayerUI.csproj`의 버전에 맞는 변경 사항
@@ -490,8 +491,11 @@ git tag v0.2.3
 git push origin v0.2.3
 ```
 
-생성물은 `MDPlayer4Mac-osx-arm64.zip`임. 압축을 풀면 하나의 `MDPlayer4Mac.app` 번들이
+생성물은 `MDPlayer4Mac-osx-universal.zip`임(v0.3.10까지는 Apple Silicon 전용
+`MDPlayer4Mac-osx-arm64.zip`). 압축을 풀면 하나의 `MDPlayer4Mac.app` 번들이
 나옴. .NET 런타임, Avalonia, Force Touch dylib, 앱 아이콘은 번들 안에 포함됨.
+맥 종류별 실행 파일 두 개가 들어 있고, 작은 유니버설 실행 파일이 맞는 쪽을 엶. 같은 앱은
+`macos/tools/make-universal-app.sh 0.3.10 <새 폴더>`로 직접 만들 수 있음. Xcode 프로젝트는 arm64 앱만 만듦.
 
 ## Gatekeeper 안내
 
@@ -500,7 +504,7 @@ git push origin v0.2.3
 경고를 표시할 수 있음. 이는 현재 배포 방식에서는 정상적인 동작임.
 
 앱은 반드시 이 저장소의 [GitHub Release](https://github.com/ToughkidDev/MDPlayer4Mac/releases)
-에서 받은 `MDPlayer4Mac-osx-arm64.zip`만 사용해야 함. 출처가 확실하지 않은 앱에는 아래
+에서 받은 `MDPlayer4Mac-osx-universal.zip`(이전 버전은 `MDPlayer4Mac-osx-arm64.zip`)만 사용해야 함. 출처가 확실하지 않은 앱에는 아래
 방법을 적용하면 안 됨.
 
 가장 권장하는 실행 방법은 아래와 같음.

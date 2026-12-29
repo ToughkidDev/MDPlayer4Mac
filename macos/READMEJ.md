@@ -156,7 +156,7 @@ WinFormsコードはリポジトリの `MDPlayer/` にそのまま残し、macOS
 - 次の曲の自動再生、リピート/ランダム再生、再生速度の調整、自動再生
 - チャンネルビューのサイズ切り替え: 25% / 50% / 75% / 100%(デフォルト75%)
 - Windows版の設定ウィンドウ構成とAbout画面。現在実際に接続されている設定はOutputが中心である。
-- タグをプッシュすると、Apple Silicon用のmacOSアプリを自動でビルドしてGitHub Releaseにアップロードする。
+- タグをプッシュすると、ユニバーサル(Apple Silicon、Intel)のmacOSアプリを自動でビルドしてGitHub Releaseにアップロードする。
 
 ## 対応フォーマット
 
@@ -346,16 +346,19 @@ Xcodeが処理する。バンドル構成はリリースワークフローと同
 
 ## リリース
 
-`v*` タグをプッシュすると、`.github/workflows/release-macos.yml` がApple Silicon用の自己完結アプリを
-ビルドしてReleaseに添付する。
+`v*` タグをプッシュすると、`.github/workflows/release-macos.yml` がApple SiliconとIntelのどちらのMacでも動くユニバーサルの
+自己完結アプリをビルドしてReleaseに添付する。
 
 ```bash
 git tag v0.2.3
 git push origin v0.2.3
 ```
 
-生成物は `MDPlayer4Mac-osx-arm64.zip` である。展開すると1つの `MDPlayer4Mac.app` バンドルが
+生成物は `MDPlayer4Mac-osx-universal.zip` である(v0.3.10まではApple Silicon専用の
+`MDPlayer4Mac-osx-arm64.zip`)。展開すると1つの `MDPlayer4Mac.app` バンドルが
 得られる。.NETランタイム、Avalonia、Force Touch dylib、アプリアイコンはバンドル内に含まれる。
+Macの種類ごとの実行ファイルが2つ入っており、小さなユニバーサル実行ファイルが合う方を開く。同じアプリは
+`macos/tools/make-universal-app.sh 0.3.10 <新しいフォルダー>` で自分でも作れる。Xcodeプロジェクトはarm64アプリだけを作る。
 
 ## Gatekeeperについて
 
@@ -364,7 +367,7 @@ git push origin v0.2.3
 警告を表示することがある。これは現在の配布方式では正常な動作である。
 
 アプリは必ずこのリポジトリの[GitHub Release](https://github.com/ToughkidDev/MDPlayer4Mac/releases)
-から入手した `MDPlayer4Mac-osx-arm64.zip` のみを使うこと。入手元が確かでないアプリに以下の
+から入手した `MDPlayer4Mac-osx-universal.zip`(以前のバージョンは `MDPlayer4Mac-osx-arm64.zip`)のみを使うこと。入手元が確かでないアプリに以下の
 方法を適用してはならない。
 
 最も推奨する実行方法は以下のとおり。
