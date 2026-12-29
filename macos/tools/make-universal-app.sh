@@ -84,7 +84,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 # --- Signing: everything inside first, then the bundle ----------------------------------
-find "$MACOS_DIR" -type f ! -name 'MDPlayer4Mac*' -exec codesign --force --sign - --timestamp=none {} +
+# (data files too: codesign takes everything in Contents/MacOS for code)
+find "$MACOS_DIR" -type f ! -path "$MACOS_DIR/MDPlayer4Mac" \
+    ! -path "$MACOS_DIR/MDPlayer4Mac-arm64" ! -path "$MACOS_DIR/MDPlayer4Mac-x86_64" \
+    -exec codesign --force --sign - --timestamp=none {} +
 # (the two executables are the app itself, so they carry its identifier)
 codesign --force --sign - --timestamp=none --identifier com.toughkiddev.mdplayer4mac \
     "$MACOS_DIR/MDPlayer4Mac-arm64" "$MACOS_DIR/MDPlayer4Mac-x86_64"

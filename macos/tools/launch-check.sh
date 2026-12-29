@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-APP="$(cd "$1" && pwd)"
+APP="$(cd "$1" && pwd -P)"
 WANT="$APP/Contents/MacOS/MDPlayer4Mac-$(uname -m)"
 LOG="$(mktemp)"
 
