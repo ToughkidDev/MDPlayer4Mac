@@ -32,6 +32,7 @@ internal static class Opl4SongTests
             ("pack", new[] { Chip.YMF278B }, true),
             ("rhythm", new[] { Chip.YMF278B }, false),
             ("texts", new[] { Chip.YMF278B }, true),      // a package with tables, OPL voices and commands (3.00)
+            ("high", new[] { Chip.YMF278B }, true),       // the same with numbers up to 1023 (4.00)
             ("y-psg", new[] { Chip.YMF278B, Chip.AY8910 }, false),
             ("tag", new[] { Chip.YMF278B, Chip.AY8910, Chip.K051649 }, true),
             ("own", new[] { Chip.YM2608, Chip.YM2413emu, Chip.AY8910, Chip.K051649 }, true),

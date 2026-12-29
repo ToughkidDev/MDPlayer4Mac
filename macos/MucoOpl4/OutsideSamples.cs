@@ -127,7 +127,7 @@ public static class OutsideSamples
     // The sound data of a package (.o4w).
     static List<Sound> WavesOf(byte[] pack)
     {
-        if (pack.Length < 64 || Latin(pack, 0, 4) != "O4WV" || pack[5] is < 1 or > 3) return null;
+        if (pack.Length < 64 || Latin(pack, 0, 4) != "O4WV" || pack[5] is < 1 or > 4) return null;
         // (From format 2.00 on, a package of more than 128 instruments or samples, their number has two bytes.)
         int count = pack[5] >= 2 ? Word(pack, 6) : pack[7];
         int table = Int(pack, 0x14); List<Sound> o = new();
