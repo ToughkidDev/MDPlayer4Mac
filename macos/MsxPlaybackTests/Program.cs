@@ -154,6 +154,21 @@ const string Bank="#pcm inline-pcm.bin\n";
 Check(Body(Compile(Bank+"#PCMInvert On\nK o4 c > d < e\n")).SequenceEqual(Body(Compile(Bank+"K o4 c < d > e\n"))),"PCMInvert K relative octave");
 Check(!Body(Compile(Bank+"#PCMInvert On\nK o4 c > d < e\n")).SequenceEqual(Body(Compile(Bank+"K o4 c > d < e\n"))),"PCMInvert K must change note stream");
 Check(Body(Compile("#PCMInvert On\nD o4 c > d < e\n")).SequenceEqual(Body(Compile("D o4 c > d < e\n"))),"PCMInvert leaked to D");
+// A waveform, @Wn, is not read as FM voice 0, above the voice (as in the first song) or below it, in
+// MUCOM88's rows and in OP3 rows (whose YM2608 voices are compiled below the song's text).
+string VoiceZero(int alg,bool above,string rows)
+{
+    const string wave="  @W1:{\n   0,1,2,3,4,5,6,7,\n   0,1,2,3,4,5,6,7,\n   0,1,2,3,4,5,6,7,\n   0,1,2,3,4,5,6,7\n  }\n";
+    string voice="  @0:{\n  7,"+alg+"\n  31,0,0,15,0,10,0,1,0\n  31,0,0,15,0,20,0,3,0\n  31,0,0,15,0,30,0,1,0\n  31,0,0,15,0,0,0,1,0}\n";
+    return (above?wave+voice:voice+wave)+rows;
+}
+foreach(string rows in new[]{"A t120 @0 v12 l4 o4 c d e\n","A t120 @0 v12 l4 o4 c d e\nSCCA @1 v12 l4 o4 c\n","OP3A t120 @0 v12 l4 o4 c d e\n","OP3A t120 @0 v12 l4 o4 c d e\nSCCA @1 v12 l4 o4 c\n"})
+    foreach(bool above in new[]{true,false})
+    {
+        byte[] zero=Compile(VoiceZero(0,above,rows)),seven=Compile(VoiceZero(7,above,rows));
+        Check(!zero.SequenceEqual(seven),"@W1 stood for voice @0 "+(above?"above":"below")+" it: "+rows);
+        Check(zero.SequenceEqual(Compile(VoiceZero(0,!above,rows))),"@0 depends on where @W1 stands: "+rows);
+    }
 // A MUB without embedded PCM reads the file of its #pcm tag from its own folder; a tag
 // without a name means MUCOMPCM.BIN (found in any letter case). When the file is
 // missing the song still plays and the session says so (MucoMSX MUBPLAY, 2026-11-17).
