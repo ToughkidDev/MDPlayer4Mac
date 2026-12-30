@@ -11,6 +11,10 @@ rather than tag bytes and verify both K inversion and D isolation.
 
 Rebase this file together with the driver overlay when changing the submodule.
 
+Upstream's warning W0408 (a carrier's TL is not 0) is left out. Without
+`#CarrierCorrection Yes` the driver sets every carrier's level from `v`, as
+MUCOM88 does, so that TL is never heard; with it there was no warning.
+
 `expand.cs` is the same source with one change: the search for an FM voice
 (`FVTEXT`) passes over `  @Wn` waveform definitions. Upstream reads them as
 voice 0, so a waveform above `  @0` took its place (with warning W0409).

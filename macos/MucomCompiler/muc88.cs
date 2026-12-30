@@ -5282,37 +5282,9 @@ namespace mucomDotNET.Compiler
 
                 if (!work.usedFMVoiceNumber.Contains(vn)) work.usedFMVoiceNumber.Add(vn);
 
-                ////
-                //TLチェック処理
-                ////
-
-                //24:FB/CON
-                // 7:CON bit0-2
-                int wAlg = bufVoi[vAdr + 12 + 4 + 8] & 7;
-                // 4-7:TL ope1-4
-                int[] wTL = new int[]{
-                bufVoi[vAdr + 4] & 0x7f//op1
-                ,bufVoi[vAdr + 6] & 0x7f//op2 6がop2
-                ,bufVoi[vAdr + 5] & 0x7f//op3
-                ,bufVoi[vAdr + 7] & 0x7f//op4
-                };
-                int[] wCar = new int[]
-                {
-                    8 , 8 , 8 , 8 , 10 , 14 , 14 , 15
-                };
-
-                if (!mucInfo.carriercorrection)
-                {
-                    for (int i = 0; i < 4; i++)
-                    {
-                        if ((wCar[wAlg] & (1 << i)) == 0) continue;
-                        if (wTL[i] != 0)
-                        {
-                            WriteWarning(string.Format(msg.get("W0408"), vn, i + 1, wAlg, wTL[0], wTL[1], wTL[2], wTL[3]));
-                            break;
-                        }
-                    }
-                }
+                // (mucomDotNET warns here, W0408, of a carrier whose TL is not 0 in a song without
+                // #CarrierCorrection. As in MUCOM88 itself, v sets that level and the TL is not used:
+                // it is no mistake, and changes nothing that is heard.)
 
                 //KUMA:最初の12byte分の音色データをコピー
 
