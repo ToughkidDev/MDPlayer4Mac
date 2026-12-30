@@ -169,6 +169,23 @@ foreach(string rows in new[]{"A t120 @0 v12 l4 o4 c d e\n","A t120 @0 v12 l4 o4 
         Check(!zero.SequenceEqual(seven),"@W1 stood for voice @0 "+(above?"above":"below")+" it: "+rows);
         Check(zero.SequenceEqual(Compile(VoiceZero(0,!above,rows))),"@0 depends on where @W1 stands: "+rows);
     }
+// The compiler's warnings: those of every part (not of the last alone), and of what is heard only.
+foreach(var (text,codes) in new[]{
+    ("D @0 v12 l4 o4 c y7,62 d\n",new[]{"SSG part can't use 'y'"}),("D @0 v12 l4 o4 c d\nE @0 v12 y7,62 c\nF @0 v12 c\n",new[]{"SSG part can't use 'y'"}),
+    ("#driver mucomDotNET\nD y0,0,7,62 @0 v12 l4 o4 c\n",new string[0]),("D @0 v12 l4 o4 p1 c\n",new string[0]),
+    ("D t150 @0 v12 l4 o4 c d\n",new string[0]),("D @0 v12 l4 o4 c t150 d\n",new[]{"the 't' or 'T'"}),("D @0 v12 l4 o4 c r^4 c\n",new string[0]),
+    (Bank+"K @1 v245 l4 o4 c\n",new string[0]),(Bank+"K @1 V-2 v80 l4 o4 c V4 v241 c\n",new string[0]),
+    ("  @W:{\n  1,2\n  }\nD @0 v12 l4 o4 c\n",new[]{"tone definition format"}),
+    (Bank+"K @1 v246 l4 o4 c\n",new[]{"Volume (246"}),(Bank+"K @1 V2 v244 l4 o4 c\n",new[]{"Volume (246"})})
+{
+    var compiler=new mucomDotNET.Compiler.Compiler();compiler.Init();
+    using var input=new MemoryStream(Encoding.ASCII.GetBytes((text+(text.StartsWith("#driver")?"":"#driver mucom88\n")).Replace("\n","\r\n")));
+    Check(compiler.Compile(input,name=>name=="voice.dat"?new MemoryStream(new byte[8192]):name=="inline-pcm.bin"?File.OpenRead(Path.Combine(fixtures,name)):null)!=null,"Not compiled: "+text+string.Join(" / ",compiler.GetCompilerInfo()?.errorList.Select(x=>x.Item3)??[]));
+    var said=compiler.GetCompilerInfo().warningList.Select(x=>x.Item3).ToArray();
+    // (a voice's row is told as it is written, from 1)
+    Check(!text.StartsWith("  @W") || compiler.GetCompilerInfo().warningList[0].Item1==1,"The row of the warning of @W");
+    Check(said.Length==codes.Length && codes.All(c=>said.Any(x=>x.Contains(c))),"Warnings of "+text+": "+string.Join(" / ",said));
+}
 // A MUB without embedded PCM reads the file of its #pcm tag from its own folder; a tag
 // without a name means MUCOMPCM.BIN (found in any letter case). When the file is
 // missing the song still plays and the session says so (MucoMSX MUBPLAY, 2026-11-17).

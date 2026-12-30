@@ -962,11 +962,8 @@ namespace mucomDotNET.Compiler
 
         private EnmFCOMPNextRtn SETLR()
         {
+            // (upstream warns, W0407, of p on an SSG part: it does nothing there, and harms nothing)
             ChannelType tp = CHCHK();
-            if (tp == ChannelType.SSG && !mucInfo.SSGExtend)
-            {
-                WriteWarning(msg.get("W0407"), mucInfo.row, mucInfo.col);
-            }
 
             int ptr = mucInfo.srcCPtr;
             //Ryhthm の内訳
@@ -1049,7 +1046,7 @@ namespace mucomDotNET.Compiler
             //1-3なのに,がある時 -> 警告扱い
             if (c == ',' && rn > 0 && rn < 4)
             {
-                WriteWarning(msg.get("W0415"), mucInfo.row, mucInfo.col);
+                WriteWarning(string.Format(msg.get("W0415"), rn), mucInfo.row, mucInfo.col);
             }
 
             if (tp != ChannelType.RHYTHM || !work.rhythmPanMode)
@@ -1438,7 +1435,8 @@ namespace mucomDotNET.Compiler
 
             if (work.CHIP_CH >= 3 && work.CHIP_CH < 6)
             {
-                WriteWarning(msg.get("W0412"), mucInfo.row, mucInfo.col);
+                // (at the part's start it is the song's tempo from its start, as written)
+                if (work.tcnt[work.ChipIndex][work.CHIP_CH][work.pageNow] > 0) WriteWarning(msg.get("W0412"), mucInfo.row, mucInfo.col);
                 return EnmFCOMPNextRtn.fcomp1;
             }
             if (n >= 253 && n <= 255)
@@ -2248,7 +2246,8 @@ namespace mucomDotNET.Compiler
                 mucInfo.srcCPtr = ptr;
                 if (mucInfo.Carry)
                 {
-                    if (c == '^' || c == '&')
+                    // (upstream warns of ^ too, but r^4 is the default length and a quarter more, as written)
+                    if (c == '&')
                     {
                         WriteWarning(msg.get("W0401"), mucInfo.row, mucInfo.col);
                     }
@@ -2410,7 +2409,8 @@ namespace mucomDotNET.Compiler
                 mucInfo.srcCPtr = ptr;
                 if (mucInfo.Carry)
                 {
-                    if (c == '^' || c == '&')
+                    // (upstream warns of ^ too, but r^4 is the default length and a quarter more, as written)
+                    if (c == '&')
                     {
                         WriteWarning(msg.get("W0401"), mucInfo.row, mucInfo.col);
                     }
@@ -2822,12 +2822,6 @@ namespace mucomDotNET.Compiler
 
         private EnmFCOMPNextRtn SETREG()
         {
-            ChannelType tp = CHCHK();
-            if (tp == ChannelType.SSG)
-            {
-                WriteWarning(msg.get("W0406"), mucInfo.row, mucInfo.col);
-            }
-
             mucInfo.srcCPtr++;
             int ptr = mucInfo.srcCPtr;
             int n = msub.REDATA(mucInfo.lin, ref ptr);
@@ -2860,8 +2854,16 @@ namespace mucomDotNET.Compiler
             return SETR1(n);
         }
 
+        // FA, the y of two values, is E on an SSG part: the driver takes what follows for the envelope,
+        // and the part is lost from there. (The y of four values, FF F7, is right on every part.)
+        private void WarnSsgReg()
+        {
+            if (CHCHK() == ChannelType.SSG) WriteWarning(msg.get("W0406"), mucInfo.row, mucInfo.col);
+        }
+
         private EnmFCOMPNextRtn SETR1(int n)
         {
+            WarnSsgReg();
             msub.MWRITE(new MmlDatum(0xfa), new MmlDatum((byte)n));// COM OF 'y'
 
             char c = mucInfo.lin.Item2.Length > mucInfo.srcCPtr ? mucInfo.lin.Item2[mucInfo.srcCPtr] : (char)0;
@@ -2929,6 +2931,7 @@ namespace mucomDotNET.Compiler
             c = mucInfo.lin.Item2.Length > mucInfo.srcCPtr ? mucInfo.lin.Item2[mucInfo.srcCPtr] : (char)0;
             if (c != ',')//0x2c
             {
+                WarnSsgReg();
                 msub.MWRITE(new MmlDatum(0xfa), new MmlDatum(n1));
                 msub.MWRIT2(new MmlDatum(n2));
                 return EnmFCOMPNextRtn.fcomp1;
@@ -3590,7 +3593,10 @@ namespace mucomDotNET.Compiler
                 work.VOLUME = n;
                 work.VOLINT = n;
                 n += work.TV_OFS + 4;
-                if ((byte)n >= 246 && (byte)n <= 251 && mucInfo.VM == 0)
+                // (upstream compared n, which has the 4 in it, with v's 246 to 251, and so warned of
+                // v242 to v245, the loudest. The driver plays 250 to 255 as 0, and 256 is 0 again.
+                // V-2 is kept as 254.)
+                if (work.VOLUME + (sbyte)work.TV_OFS + 4 >= 250 && mucInfo.VM == 0)
                 {
                     WriteWarning(msg.get("W0411"), mucInfo.row, mucInfo.col);
                 }
@@ -3925,11 +3931,8 @@ namespace mucomDotNET.Compiler
                     return EnmFCOMPNextRtn.fcomp1;
                 }
 
-                //音色番号チェック
-                if (mucInfo.DriverType != MUCInfo.enmDriverType.DotNet)
-                {
-                    if (n == 0 || n == 1) WriteWarning(msg.get("W0410"), mucInfo.row, mucInfo.col);
-                }
+                // (upstream warns here, W0410, of voices 0 and 1, which the first MUCOM88 got wrong:
+                // they are right here and in the MUB)
 
                 STCL2(n);//FM
                 return EnmFCOMPNextRtn.fcomp1;
@@ -5152,7 +5155,8 @@ namespace mucomDotNET.Compiler
             work.CLOCK = 128;
             work.VOLUME = 0;
             work.OCTINT = 0;// 検証結果による値。おそらく実機では不定
-            work.compilerInfo = new CompilerInfo();
+            // (kept from part to part: a new one here lost the warnings of every part but the last)
+            work.compilerInfo ??= new CompilerInfo();
             work.compilerInfo.jumpRow = -1;
             work.compilerInfo.jumpCol = -1;
 

@@ -15,9 +15,19 @@ Upstream's warning W0408 (a carrier's TL is not 0) is left out. Without
 `#CarrierCorrection Yes` the driver sets every carrier's level from `v`, as
 MUCOM88 does, so that TL is never heard; with it there was no warning.
 
-`expand.cs` is the same source with one change: the search for an FM voice
+Upstream makes a new list of warnings for each part (`INIT`), so all but the
+last part's were lost. The list is kept here, and the warnings are those of
+something that is heard: W0411 (K part) is of v246 and up, which are silent,
+not of v242 to v245; W0406 only of the two-value `y` on an SSG part, which the
+driver takes for `E`; W0412 only of a `t` on an SSG part after its start; W0401
+of `r&` but not of `r^4`, which is right. W0407 (`p` on an SSG part) and W0410
+(voices 0 and 1) are left out.
+
+`expand.cs` is the same source with two changes. The search for an FM voice
 (`FVTEXT`) passes over `  @Wn` waveform definitions. Upstream reads them as
 voice 0, so a waveform above `  @0` took its place (with warning W0409).
+Its warnings gave the row counted from 0; it is from 1, as in every other
+message, and `  @W` without a number says so (upstream has no text for it).
 
 The 2026-10-13 Work comparison also fixes `pm1 p4..p6`: every selected
 drum's expanded F8 command now carries its own validated wait operand.

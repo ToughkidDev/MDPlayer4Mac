@@ -103,7 +103,7 @@ namespace mucomDotNET.Compiler
                 int n = msub.REDATA(mucInfo.basSrc[i], ref srcCPtr);
                 if (mucInfo.Carry || mucInfo.ErrSign)
                 {
-                    muc88.WriteWarning(msg.get("W0409"), i, srcCPtr);
+                    muc88.WriteWarning(msg.get("W0409"), mucInfo.basSrc[i].Item1, srcCPtr);
                 }
                 if (n != vn) continue;
 
@@ -121,12 +121,12 @@ namespace mucomDotNET.Compiler
                             byte v = (byte)msub.REDATA(mucInfo.basSrc[i], ref srcCPtr);
                             if (mucInfo.Carry || mucInfo.ErrSign)
                             {
-                                if(!warningToneFormatFlag) muc88.WriteWarning(msg.get("W0409"), i, srcCPtr);
+                                if(!warningToneFormatFlag) muc88.WriteWarning(msg.get("W0409"), mucInfo.basSrc[i].Item1, srcCPtr);
                                 warningToneFormatFlag = true;
                             }
                             if (skipSpaceAndTab(i, ref srcCPtr))
                             {
-                                if (!warningToneFormatFlag) muc88.WriteWarning(msg.get("W0800"), i, srcCPtr);//mucom88で読み込めない恐れあり
+                                if (!warningToneFormatFlag) muc88.WriteWarning(msg.get("W0800"), mucInfo.basSrc[i].Item1, srcCPtr);//mucom88で読み込めない恐れあり
                                 warningToneFormatFlag = true;
                             }
                             if (NumPattern.IndexOf(getMoji(i, srcCPtr)) < 0)
@@ -156,13 +156,13 @@ namespace mucomDotNET.Compiler
                     int fb = msub.REDATA(mucInfo.basSrc[i], ref srcCPtr);
                     if (mucInfo.Carry || mucInfo.ErrSign)
                     {
-                        muc88.WriteWarning(msg.get("W0409"), i, srcCPtr);
+                        muc88.WriteWarning(msg.get("W0409"), mucInfo.basSrc[i].Item1, srcCPtr);
                     }
                     srcCPtr++;
                     int alg = msub.REDATA(mucInfo.basSrc[i], ref srcCPtr);
                     if (mucInfo.Carry || mucInfo.ErrSign)
                     {
-                        muc88.WriteWarning(msg.get("W0409"), i, srcCPtr);
+                        muc88.WriteWarning(msg.get("W0409"), mucInfo.basSrc[i].Item1, srcCPtr);
                     }
                     srcCPtr++;
 
@@ -178,11 +178,11 @@ namespace mucomDotNET.Compiler
                             byte v = (byte)msub.REDATA(mucInfo.basSrc[i], ref srcCPtr);
                             if (mucInfo.Carry || mucInfo.ErrSign)
                             {
-                                muc88.WriteWarning(msg.get("W0409"), i, srcCPtr);
+                                muc88.WriteWarning(msg.get("W0409"), mucInfo.basSrc[i].Item1, srcCPtr);
                             }
                             if (skipSpaceAndTab(i, ref srcCPtr))
                             {
-                                if (!warningToneFormatFlag) muc88.WriteWarning(msg.get("W0800"), i, srcCPtr);//mucom88で読み込めない恐れあり
+                                if (!warningToneFormatFlag) muc88.WriteWarning(msg.get("W0800"), mucInfo.basSrc[i].Item1, srcCPtr);//mucom88で読み込めない恐れあり
                                 warningToneFormatFlag = true;
                             }
                             if (NumPattern.IndexOf(getMoji(i, srcCPtr)) < 0)
@@ -202,13 +202,13 @@ namespace mucomDotNET.Compiler
                     int fb = msub.REDATA(mucInfo.basSrc[i], ref srcCPtr);
                     if (mucInfo.Carry || mucInfo.ErrSign)
                     {
-                        muc88.WriteWarning(msg.get("W0409"), i, srcCPtr);
+                        muc88.WriteWarning(msg.get("W0409"), mucInfo.basSrc[i].Item1, srcCPtr);
                     }
                     srcCPtr++;
                     int alg = msub.REDATA(mucInfo.basSrc[i], ref srcCPtr);
                     if (mucInfo.Carry || mucInfo.ErrSign)
                     {
-                        muc88.WriteWarning(msg.get("W0409"), i, srcCPtr);
+                        muc88.WriteWarning(msg.get("W0409"), mucInfo.basSrc[i].Item1, srcCPtr);
                     }
                     srcCPtr++;
 
@@ -221,12 +221,12 @@ namespace mucomDotNET.Compiler
                             byte v = (byte)msub.REDATA(mucInfo.basSrc[i], ref srcCPtr);
                             if (mucInfo.Carry || mucInfo.ErrSign)
                             {
-                                muc88.WriteWarning(msg.get("W0409"), i, srcCPtr);
+                                muc88.WriteWarning(msg.get("W0409"), mucInfo.basSrc[i].Item1, srcCPtr);
                             }
 
                             if (skipSpaceAndTab(i, ref srcCPtr))
                             {
-                                if (!warningToneFormatFlag) muc88.WriteWarning(msg.get("W0800"), i, srcCPtr);//mucom88で読み込めない恐れあり
+                                if (!warningToneFormatFlag) muc88.WriteWarning(msg.get("W0800"), mucInfo.basSrc[i].Item1, srcCPtr);//mucom88で読み込めない恐れあり
                                 warningToneFormatFlag = true;
                             }
                             if (NumPattern.IndexOf(getMoji(i, srcCPtr)) < 0)
@@ -282,7 +282,7 @@ namespace mucomDotNET.Compiler
             int n = msub.REDATA(mucInfo.basSrc[srcRow], ref srcCPtr);
             if (mucInfo.Carry || mucInfo.ErrSign)
             {
-                muc88.WriteWarning(msg.get("Wxxxx"), srcRow, srcCPtr);//フォーマットが不正です。スペースやカンマをチェックせよ
+                muc88.WriteWarning(msg.get("E0800"), mucInfo.basSrc[srcRow].Item1, srcCPtr);//フォーマットが不正です。スペースやカンマをチェックせよ
             }
             if (!work.useSSGVoice.Contains(n)) return;
 
@@ -311,7 +311,7 @@ namespace mucomDotNET.Compiler
 
                     if (skipSpaceAndTab(srcRow, ref srcCPtr))
                     {
-                        if (!warningToneFormatFlag) muc88.WriteWarning(msg.get("W0800"), srcRow, srcCPtr);//mucom88で読み込めない恐れあり
+                        if (!warningToneFormatFlag) muc88.WriteWarning(msg.get("W0800"), mucInfo.basSrc[srcRow].Item1, srcCPtr);//mucom88で読み込めない恐れあり
                         warningToneFormatFlag = true;
                     }
                     if (NumPattern.IndexOf(getMoji(srcRow, srcCPtr)) < 0)
