@@ -68,6 +68,7 @@ namespace mucomDotNET.Compiler
         }
         private bool CanMergeNote() => lastMergeNoteEnd==work.MDATA-1 && lastMergeChip==work.ChipIndex
             && lastMergePart==work.CHIP_CH && lastMergePage==work.pageNow;
+        private int lastTieEnd = -1;            // behind the FD that the last & wrote
         // Rest merging follows MucoMSX: only a rest that directly follows the previous
         // rest on the same source line (blanks only in between) continues it.
         private object lastRestLine;
@@ -363,14 +364,14 @@ namespace mucomDotNET.Compiler
                     if (pflg && mucInfo.DriverType != MUCInfo.enmDriverType.DotNet)
                         throw new MucException(msg.get("E9998"), mucInfo.row, mucInfo.col);
                     pflg = true;
-                    SOU1();
+                    OctaveStep(true, true);
                 }
                 else if (c == '<')//0x3c
                 {
                     if (pflg && mucInfo.DriverType != MUCInfo.enmDriverType.DotNet)
                         throw new MucException(msg.get("E9998"), mucInfo.row, mucInfo.col);
                     pflg = true;
-                    SOD1();
+                    OctaveStep(false, true);
                 }
                 else
                     mucInfo.srcCPtr++;
@@ -720,14 +721,14 @@ namespace mucomDotNET.Compiler
                     if (pflg && mucInfo.DriverType != MUCInfo.enmDriverType.DotNet)
                         throw new MucException(msg.get("E9998"), mucInfo.row, mucInfo.col);
                     pflg = true;
-                    SOU1();
+                    OctaveStep(true, true);
                 }
                 else if (c == '<')//0x3c
                 {
                     if (pflg && mucInfo.DriverType != MUCInfo.enmDriverType.DotNet)
                         throw new MucException(msg.get("E9998"), mucInfo.row, mucInfo.col);
                     pflg = true;
-                    SOD1();
+                    OctaveStep(false, true);
                 }
                 else
                     mucInfo.srcCPtr++;
@@ -1411,9 +1412,9 @@ namespace mucomDotNET.Compiler
 
 
         // *	!	*
+        // MDPlayer4Mac: the part goes round from its L, as in MucoMSX (upstream takes the L away).
         private EnmFCOMPNextRtn COMOVR()
         {
-            work.CompEndCmdFlag = true;
             return EnmFCOMPNextRtn.comovr;
         }
 
@@ -3127,6 +3128,7 @@ namespace mucomDotNET.Compiler
             mucInfo.srcCPtr++;
             work.TIEFG = 0xfd;
             msub.MWRIT2(new MmlDatum(0xfd));
+            lastTieEnd = work.MDATA;
         }
 
         public EnmFCOMPNextRtn SETTI2()
@@ -3234,78 +3236,32 @@ namespace mucomDotNET.Compiler
         }
 
 
+        // MDPlayer4Mac: a < at o1 and a > at o8 change nothing, as in MucoMSX (upstream: an error).
         private EnmFCOMPNextRtn SETODW()
         {
-            SOD1();
-            if (mucInfo.Carry)
-            {
-                throw new MucException(
-                    msg.get("E0469")
-                    , mucInfo.row, mucInfo.col);
-            }
-
+            OctaveStep(false);
             return EnmFCOMPNextRtn.fcomp1;
         }
 
         private EnmFCOMPNextRtn SETOUP()
         {
-
-            SOU1();
-            if (mucInfo.Carry)
-            {
-                throw new MucException(
-                    msg.get("E0471")
-                    , mucInfo.row, mucInfo.col);
-            }
-
+            OctaveStep(true);
             return EnmFCOMPNextRtn.fcomp1;
         }
 
-        public void SOU1()
+        // In a slide ({c<c}) MucoMSX does not look for the ends: the octave goes on below o1 and above o8
+        // (octaveTurns), where its notes are those of o8 down and of o1 up, till an o.
+        private int octaveTurns = 0;
+
+        private void OctaveStep(bool up, bool slide = false)
         {
             mucInfo.srcCPtr++;
+            if (work.OctaveUDFLG != 0 || (work.pcmInvert && CHCHK() == ChannelType.ADPCM)) up = !up;
 
-            if (work.OctaveUDFLG != 0 || (work.pcmInvert && CHCHK() == ChannelType.ADPCM && work.OctaveUDFLG == 0))
-            {
-                SOD2();
-                return;
-            }
-            SOU2();
-        }
-
-        public void SOU2()
-        {
-            if (work.OCTAVE == 7)
-            {
-                mucInfo.Carry = true;
-                return;
-            }
-
-            work.OCTAVE++;
-            mucInfo.Carry = false;
-        }
-
-        public void SOD1()
-        {
-            mucInfo.srcCPtr++;
-
-            if (work.OctaveUDFLG != 0 || (work.pcmInvert && CHCHK() == ChannelType.ADPCM && work.OctaveUDFLG == 0))
-            {
-                SOU2();
-                return;
-            }
-            SOD2();
-        }
-
-        public void SOD2()
-        {
-            if (work.OCTAVE == 0)
-            {
-                mucInfo.Carry = true;
-                return;
-            }
-            work.OCTAVE--;
-            mucInfo.Carry = false;
+            int oct = work.OCTAVE + octaveTurns * 8;
+            if (slide || oct != (up ? 7 : 0)) oct += up ? 1 : -1;
+            work.OCTAVE = (byte)(oct & 7);
+            octaveTurns = oct >> 3;
         }
 
 
@@ -3796,6 +3752,7 @@ namespace mucomDotNET.Compiler
             }
 
             work.OCTAVE = n;
+            octaveTurns = 0;
             work.OCTINT = n;
 
             return EnmFCOMPNextRtn.fcomp1;
@@ -5029,24 +4986,6 @@ namespace mucomDotNET.Compiler
         CMPE2:
             mucInfo.bufDst.Set(work.MDATA++, new MmlDatum(0));   // SET END MARK = 0
 
-
-            if (work.CompEndCmdFlag)
-            {
-                if (!mucInfo.isExtendFormat)
-                {
-                    //Jump先となるアドレスを0クリアする
-                    int HL = work.DATTBL + work.CHIP_CH * 4 + 2;
-                    mucInfo.bufDst.Set(HL, new MmlDatum(0));
-                    HL++;
-                    mucInfo.bufDst.Set(HL, new MmlDatum(0));
-                }
-                else
-                {
-                    work.loopPoint[work.ChipIndex][work.CHIP_CH][work.pageNow] = -1;
-                }
-            }
-
-
             //KUMA:Result表示用のbufCountをセット
             if (!mucInfo.isExtendFormat)
             {
@@ -5168,6 +5107,7 @@ namespace mucomDotNET.Compiler
         {
             work.LFODAT[0] = 1;
             work.OCTAVE = 5;
+            octaveTurns = 0;
             work.COUNT = 24;
             work.CLOCK = 128;
             work.VOLUME = 0;
@@ -5208,7 +5148,6 @@ namespace mucomDotNET.Compiler
             work.color = -1;
 
             work.FMVolMode = 0;
-            work.CompEndCmdFlag = false;
         }
 
         public void CMPEN1()
@@ -5809,7 +5748,7 @@ namespace mucomDotNET.Compiler
                 // MucoMSX resumes after a macro body with its tie flag cleared (MAC_SET
                 // returns through FCOMP1), so a tie still pending at the end of a macro
                 // is dropped without an FD; remove the FD '&' wrote.
-                if (act.Method.Name == nameof(ENDMAC) && CanMergeNote()) work.MDATA--;
+                if (act.Method.Name == nameof(ENDMAC) && lastTieEnd == work.MDATA) work.MDATA--;
                 work.TIEFG = 0;
             }
 

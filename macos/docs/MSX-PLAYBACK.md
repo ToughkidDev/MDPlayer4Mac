@@ -400,7 +400,10 @@ Output corrections found by comparing the larger test set:
   on the part's later rows and after the macro it is in.
 * A `:` on a row of A–K or of a plain score's MSX parts skips the rest of that row; the
   part goes on with its next row. In a macro it skips the rest of the macro. `!` ends the
-  part.
+  part. With an `L` before the `!` it goes round from there, and stops without one.
+* A `<` at `o1` and a `>` at `o8` change nothing on those rows. In a slide (`{c<c}`) the
+  octave goes on past them, to the notes of the other end, till an `o`.
+* A `&` right before a macro's `}` leaves no tie, whatever stands before it.
 * An MSX-grammar score (the packed path) that does not fit one input window of
   the MucoMSX loader is refused with code 9. The loader reads 128-byte records
   and ends a window after the last CR/LF of the record that brings it to 15,000

@@ -4,7 +4,7 @@
 `../ThirdParty/mucomDotNET/LICENSE.txt`. So does `expand.cs`. All remaining sources/resources are linked
 from that pinned submodule without modification.
 
-Two conditions in SOU1/SOD1 now require `CHCHK() == ChannelType.ADPCM` for
+The `<` and `>` of the parts (`OctaveStep`) now require `CHCHK() == ChannelType.ADPCM` for
 `#PCMInvert`. Upstream applied it to every part, despite the documented PCM-only
 meaning. Global `#invert` behavior remains unchanged. Tests compare music data
 rather than tag bytes and verify both K inversion and D isolation.
@@ -32,6 +32,12 @@ output of every score that has an end is unchanged.
 `:` skips the rest of its row, as in MucoMSX; the later rows of the part go on. In a
 macro it ends the macro, and the row goes on behind the call. Upstream ends the part
 at a `:`, as at a `!`.
+
+Three more rules are MucoMSX's. A part with an `L` goes round from it, also where a
+`!` ends the part; upstream takes the `L` away. A `<` at `o1` and a `>` at `o8` change
+nothing (upstream: an error). In a slide (`{c<c}`) nothing stops them: the octave goes
+on below `o1`, where the notes are those of `o8` down, and above `o8`, till an `o`.
+A `&` right before a macro's `}` leaves no tie, whatever stands before it (`{r&}`).
 
 `expand.cs` is the same source with two changes. The search for an FM voice
 (`FVTEXT`) passes over `  @Wn` waveform definitions. Upstream reads them as

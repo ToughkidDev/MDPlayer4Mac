@@ -211,6 +211,17 @@ internal static class MucoMsxCompileTests
         check(Sha(Compile("#*1{c4:d4}\r\n#*2{*1 a4}\r\nA o4 *2e4\r\n"))=="c3df5eb8bc4b74be6d0d85ea4c231e06fef02796a0c5cfbe2a75d9dc2167862e","A : in a nested macro differs from MucoMSX.");
         check(Sha(Compile("A o4 [c4:d4\r\nA e4]2\r\n"))=="2e6798381bddf60557f3f3e5299c85bee9cf8b13449d4443f772c6d49bed610d","A : in a repeat over two rows differs from MucoMSX.");
         check(Sha(Compile("A o4 c4\r\nMSXD o4 c4:d4\r\nMSXD e4\r\n"))=="82531f36c6f47e9626a5d6433b3cf242bdad7b2f0da7e9ad8049c680655f7415","A : on an MSX row differs from MucoMSX.");
+        // A part with an L goes round also where a ! ends it; < at o1 and > at o8 change nothing, but in a slide the
+        // octave goes on past them; the & right before a macro's } leaves no tie.
+        check(Sha(Compile("A o4 c4L d4!\r\n"))=="63babb93c68aa02bf2849dea338f3d2f5c86eb16fc969a765be48cf3a32c9da1","A ! took the L of its part away.");
+        check(Sha(Compile("A o4 c4\r\nMSXD o4 c4L d4!\r\n"))=="35ecd8b21f08a9a7f83eb5dd784eb1f42bbfafaae9c97e8764baef06e7703e68","A ! took the L of an MSX part away.");
+        check(Sha(Compile("A o1 <c4<c4>c4\r\n"))=="f5d8bdbd364085860c6542608366ba4a58ef7331b5e3ff98669b34c61bd52843","A < at o1 differs from MucoMSX.");
+        check(Sha(Compile("A o8 >c4>c4<c4\r\n"))=="6ab2fd04352e2822201e58851ffc7c17ce2e178977b64050b9ead2838114350f","A > at o8 differs from MucoMSX.");
+        check(Sha(Compile("A o1 {c<c}4<c4>>>c4o8{c>c}4<<c4\r\n"))=="b00685cacf5e8d50910cf3c37b8e8c301589a4d0338e23367233ae2949058c3d","An octave past the ends in a slide differs from MucoMSX.");
+        check(Sha(Compile("#*1{r4&}\r\nA o4 *1c4\r\n"))=="458a63c260e04ccdd64bb57bca4eeadf411c70d1a61a76038b383dce8b51bd25","A & after a rest at the end of a macro left its tie.");
+        check(Sha(Compile("#*1{c4v9& }\r\n#*2{*1}\r\nA o4 *2d4\r\n"))=="f513ced90994b51de61be12ae32c9aeabf84a03d604eb482fd22e82490c09b44","A & after a command at the end of a macro left its tie.");
+        check(Sha(Compile("#*1{[c4]2&}\r\nA o4 *1d4\r\n"))=="d72fdcc590fce5f68d56a74582ecd889bee1b763098f52386fca2cca07cdedc6","A & after a repeat at the end of a macro left its tie.");
+        check(Sha(Compile("#*1{c4&&}\r\nA o4 *1d4\r\n"))=="6dec4d70e8f0bf5b43442d46e3553a4e677025921747376eed99a0a6a4120866","Two & at the end of a macro differ from MucoMSX.");
 
         // An MSX-grammar score must fit one input window of the MucoMSX loader.
         string packed="MSXA t200 o4 ?DB1 c8c8\r\n";
