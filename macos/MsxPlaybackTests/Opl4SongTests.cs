@@ -63,6 +63,7 @@ internal static class Opl4SongTests
 
         // u on a WAV row is ?TL by a shorter name; on the other rows it is no command.
         byte[] Mub(string text) => MucoStreamSong.Compile(Encoding.ASCII.GetBytes(text), At("level.muc"), out string _)?.Mub;
+        MacroNumbers(check, Mub);
         // ?VLn, ?PLn: a level (with q) and a pan of a list for each note.
         byte[] lists = Mub("WAVA C96 ?GM0 l8 o4 ?VL1?PL1 cd&dr*1 ?VL- v9e L ?VL1 f[g]2\n?VL1={13, 24, 16}\n?VL2={(13,1),\n (16,2)}\n?PL1={-7,7}\n#*1{?VL2cde}\n"),
             byHand = Mub("WAVA C96 ?GM0 l8 o4 ?TL13?PA-7c ?TL24?PA7d&dr q1?TL13?PA-7c q2?TL16?PA7d q1?TL13?PA-7e v9?PA7e L q1?TL13?PA-7f ?TL24?PA7g ?TL16?PA-7g\n");
@@ -124,6 +125,19 @@ internal static class Opl4SongTests
         check(MusicEngine.AlbumSongs(cut).Count == 0, "A .mub taken for an album");
         for (int size = 1; size < album.Length; size += 997)
             foreach (var (name, data) in MusicEngine.AlbumSongs(album[..size])) MusicEngine.Load(data, name);
+    }
+
+    // The macros a song's other rows get beside rows of OPL4 MML: the last of a number, called as *31, *031 or *$1F.
+    static void MacroNumbers(Action<bool, string> check, Func<string, byte[]> mub)
+    {
+        foreach (string part in new[] { "A", "D", "MSXD" })
+            foreach (var (defs, call, plays) in new[] { ("#*1{o3c}\n#*01{o4d}", "*1", "o4d"), ("#*31{o4d}", "*031", "o4d"), ("#*31{o4d}", "*$1F", "o4d"),
+                ("#*1{*$1F}\n#*31{o4d}", "*1", "o4d"), ("#*31{o4g}\n#*$1F{o5e}", "*31", "o5e"), ("#*$1F{o5e}\n#*31{o4g}", "*31", "o4g") })
+            {
+                byte[] Song(string mml) => mub($"{defs}\nWAVA ?GM0 l8 o3 r2\n{part} {(part == "A" ? "@1" : "@0")} l8 o3 v8 {mml}\n{part} e\n");
+                byte[] called = Song(call), written = Song(plays);
+                check(called != null && written != null && called.AsSpan().SequenceEqual(written), $"{part}: {call} with {defs.Replace('\n', ' ')} is not {plays}.");
+            }
     }
 
     static bool Same(short[] a, short[] b) => a.AsSpan().SequenceEqual(b);
