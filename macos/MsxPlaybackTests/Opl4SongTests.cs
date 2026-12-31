@@ -63,6 +63,12 @@ internal static class Opl4SongTests
 
         // u on a WAV row is ?TL by a shorter name; on the other rows it is no command.
         byte[] Mub(string text) => MucoStreamSong.Compile(Encoding.ASCII.GetBytes(text), At("level.muc"), out string _)?.Mub;
+        // ?VLn, ?PLn: a level (with q) and a pan of a list for each note.
+        byte[] lists = Mub("WAVA C96 ?GM0 l8 o4 ?VL1?PL1 cd&dr*1 ?VL- v9e L ?VL1 f[g]2\n?VL1={13, 24, 16}\n?VL2={(13,1),\n (16,2)}\n?PL1={-7,7}\n#*1{?VL2cde}\n"),
+            byHand = Mub("WAVA C96 ?GM0 l8 o4 ?TL13?PA-7c ?TL24?PA7d&dr q1?TL13?PA-7c q2?TL16?PA7d q1?TL13?PA-7e v9?PA7e L q1?TL13?PA-7f ?TL24?PA7g ?TL16?PA-7g\n");
+        check(lists != null && byHand != null && lists.AsSpan().SequenceEqual(byHand), "?VL and ?PL: not the song as written out by hand");
+        foreach (string bad in new[] { "WAVA ?GM0 ?VL1 c\n", "WAVA ?GM0 ?VL1 c\n?VL1={1,(2,3)}\n", "WAVA ?GM0 c\n?PL1={8}\n", "RHTM @1 ?PL1 c\n?PL1={1}\n" })
+            check(Mub(bad) == null, "compiled: " + bad.Trim());
         byte[] shorter = Mub("WAVA C96 ?GM0 l8 o4 u13gu16g*1\n#*1{u32,24c4?TL12g}\n"), longer = Mub("WAVA C96 ?GM0 l8 o4 ?TL13g?TL16g*1\n#*1{?TL32,24c4u12g}\n");
         check(shorter != null && longer != null && shorter.AsSpan().SequenceEqual(longer), "u is not ?TL on a WAV row");
         foreach (string bad in new[] { "WAVA ?GM0 u128 c\n", "WAVA ?GM0 u13,0 c\n", "RHTM @1 u13 c\n", "WAVA ?GM0 c\nA o4 u13 c\n" })
