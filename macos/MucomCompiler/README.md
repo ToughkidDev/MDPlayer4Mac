@@ -29,6 +29,10 @@ hides it. A call from below the macro then comes again and again, and the compil
 took memory without end. A macro that calls itself over `**n` did the same. The
 output of every score that has an end is unchanged.
 
+`:` skips the rest of its row, as in MucoMSX; the later rows of the part go on. In a
+macro it ends the macro, and the row goes on behind the call. Upstream ends the part
+at a `:`, as at a `!`.
+
 `expand.cs` is the same source with two changes. The search for an FM voice
 (`FVTEXT`) passes over `  @Wn` waveform definitions. Upstream reads them as
 voice 0, so a waveform above `  @0` took its place (with warning W0409).

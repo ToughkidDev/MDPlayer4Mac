@@ -1417,9 +1417,11 @@ namespace mucomDotNET.Compiler
             return EnmFCOMPNextRtn.comovr;
         }
 
+        // MDPlayer4Mac: ':' ends the row, as in MucoMSX (upstream: the whole part, as '!' does). In a macro it
+        // ends the macro, as its } does: the row goes on behind the call.
         private EnmFCOMPNextRtn STRET()
         {
-            return EnmFCOMPNextRtn.comovr;
+            return work.ADRSTC > partMacros ? ENDMAC() : EnmFCOMPNextRtn.NextLine;
         }
 
         // **	TEMPO(TIMER_B) SET**

@@ -186,6 +186,9 @@ Output corrections found by comparing the larger test set:
   A number shift (`**n`) and a macro above 255 that a part plays make it extended
   too. The depth is that of the macros the shifted numbers come to; a shift holds
   on the part's later rows and after the macro it is in.
+* A `:` on a row of A–K or of a plain score's MSX parts skips the rest of that row; the
+  part goes on with its next row. In a macro it skips the rest of the macro. `!` ends the
+  part.
 * An MSX-grammar score (the packed path) that does not fit one input window of
   the MucoMSX loader is refused with code 9. The loader reads 128-byte records
   and ends a window after the last CR/LF of the record that brings it to 15,000

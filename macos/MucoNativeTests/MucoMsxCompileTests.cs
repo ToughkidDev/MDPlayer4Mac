@@ -205,6 +205,12 @@ internal static class MucoMsxCompileTests
         check(Sha(Compile("#*300{c4}\r\n#*44{e4}\r\nA o4 *300\r\n"))=="7a5efc5c57b426c686d7f5bf358a1a2ada5430e82a712133056f021860d93544","A macro above 255 differs from MucoMSX.");
         check(Sha(Compile("#*2{**2}\r\nA o4 c4\r\n"))=="ad173ff88521e5e648b4c6a5b484c048b2302e394fc1c41ad12e4fc99302a870","A **n in a macro nothing calls was counted.");
         check(Sha(Compile("A o4 c4!**2\r\n"))=="6316b66e57fafb1054b622516409014db4c6b7d55df3c59652d923d874c999a9","A **n after the part's end was counted.");
+        // A : skips the rest of its row, or of the macro it is in; the part goes on.
+        check(Sha(Compile("A o4 c4:d4\r\nA e4\r\n"))=="9b7820ed250491be8823d6e39bc921a4774929c6b5f3b3f222be7a6bf069429b","A : did not end its row alone.");
+        check(Sha(Compile("#*1{c4:d4}\r\nA o4 *1e4\r\nA g4\r\n"))=="f08e7a9230082f05f2149ecc80d014ad1255f538fdf3b9935940c6c458454d71","A : in a macro differs from MucoMSX.");
+        check(Sha(Compile("#*1{c4:d4}\r\n#*2{*1 a4}\r\nA o4 *2e4\r\n"))=="c3df5eb8bc4b74be6d0d85ea4c231e06fef02796a0c5cfbe2a75d9dc2167862e","A : in a nested macro differs from MucoMSX.");
+        check(Sha(Compile("A o4 [c4:d4\r\nA e4]2\r\n"))=="2e6798381bddf60557f3f3e5299c85bee9cf8b13449d4443f772c6d49bed610d","A : in a repeat over two rows differs from MucoMSX.");
+        check(Sha(Compile("A o4 c4\r\nMSXD o4 c4:d4\r\nMSXD e4\r\n"))=="82531f36c6f47e9626a5d6433b3cf242bdad7b2f0da7e9ad8049c680655f7415","A : on an MSX row differs from MucoMSX.");
 
         // An MSX-grammar score must fit one input window of the MucoMSX loader.
         string packed="MSXA t200 o4 ?DB1 c8c8\r\n";
