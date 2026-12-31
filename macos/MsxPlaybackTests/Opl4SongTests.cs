@@ -61,6 +61,13 @@ internal static class Opl4SongTests
             check(lone != null && lone.Notice.Contains("not found"), part + ": no notice about the missing samples");
         }
 
+        // u on a WAV row is ?TL by a shorter name; on the other rows it is no command.
+        byte[] Mub(string text) => MucoStreamSong.Compile(Encoding.ASCII.GetBytes(text), At("level.muc"), out string _)?.Mub;
+        byte[] shorter = Mub("WAVA C96 ?GM0 l8 o4 u13gu16g*1\n#*1{u32,24c4?TL12g}\n"), longer = Mub("WAVA C96 ?GM0 l8 o4 ?TL13g?TL16g*1\n#*1{?TL32,24c4u12g}\n");
+        check(shorter != null && longer != null && shorter.AsSpan().SequenceEqual(longer), "u is not ?TL on a WAV row");
+        foreach (string bad in new[] { "WAVA ?GM0 u128 c\n", "WAVA ?GM0 u13,0 c\n", "RHTM @1 u13 c\n", "WAVA ?GM0 c\nA o4 u13 c\n" })
+            check(Mub(bad) == null, "compiled: " + bad.Trim());
+
         // Passes of a song that repeats: as MucomDotNET's.
         foreach (string name in new[] { "tag.muc", "tag.mub", "own.mub" })
         {
