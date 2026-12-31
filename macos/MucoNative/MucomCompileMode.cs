@@ -17,7 +17,7 @@ namespace MDPlayer.MucoNative;
 //  * names a driver itself (#driver ...), or uses a DotNet-only header tag;
 //  * has a track label beyond MUCOM88's A-K, or a page digit (A0, B1, ...);
 //  * uses portamento braces on a pitched track (MucoMSX: PTM_EXTENDED);
-//  * calls macros nested more than four deep; or
+//  * calls macros nested more than four deep, with a shift (**n) or numbered above 255; or
 //  * does not compile in classic mode at all (the upstream compiler rejects
 //    DotNet-only commands there).
 public static class MucomCompileMode
@@ -33,7 +33,7 @@ public static class MucomCompileMode
 
     public static bool PrefersClassic(byte[] source)
     {
-        if (MucoMsxSourceRules.MacroCallDepth(source) > MucoMsxSourceRules.ClassicMacroDepth) return false;
+        if (MucoMsxSourceRules.MacrosNeedExtended(source)) return false;
         string text = Encoding.Latin1.GetString(source);
         foreach (string raw in text.Split('\n'))
         {

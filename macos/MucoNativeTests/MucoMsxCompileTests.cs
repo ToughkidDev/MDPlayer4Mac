@@ -138,12 +138,14 @@ internal static class MucoMsxCompileTests
             "A refusal of the MSX grammar did not name the row as written: "+onRow);
         // A macro whose end is not reached, called from below it, and one that calls itself: refused at once (they were read
         // without end). The same macros where the compiler does come to an end stay as they were.
-        foreach (string endless in new[] { "#*1{>>o}\nD l8 c*1de\nD g4\n", "#*1{>>o}\nD @0 v9 l8 c*1de\n", "#*1{c;d}\nK *1\n", "#*1{c#}\nMSXD *1\n", "#*1{r}\n#*2{**1*1}\nD *2\n" })
+        foreach (string endless in new[] { "#*1{>>o}\nD l8 c*1de\nD g4\n", "#*1{>>o}\nD @0 v9 l8 c*1de\n", "#*1{c;d}\nK *1\n", "#*1{c#}\nMSXD *1\n" })
         {
             string why = "";
             try { NativeMucCompiler.Compile(Encoding.ASCII.GetBytes(endless)); } catch (FormatException e) { why = e.Message; }
             check(why.Contains("would never end"), "An endless macro was not refused: " + endless + why);
         }
+        // (one that comes to itself by a **n: code 16, as in MucoMSX)
+        check(Refused("#*1{r}\r\n#*2{**1*1}\r\nD *2\r\n",null)=="Error line 3 (code 16): Invalid macro definition\n> D *2","A macro that comes to itself by a **n was not code 16.");
         foreach (string ends in new[] { "#*1{c!}\nAB l8 *1d\nC e\n", "#*1{c}\n#*2{*1*1}\nAB l8 *2*2*1 [*2]3\n", "D c*1d\n#*1{>>o}\nD e\n", "#*1{>>o}\nD c!*1d\n", "#*1{r}\n#*2{**1*0}\nD *2\n" })
             check(NativeMucCompiler.Compile(Encoding.ASCII.GetBytes(ends)) != null, "A song with an end was refused: " + ends);
         Console.WriteLine("PASS MucoMSX MUC output: classic/extended mode, column-1 rows, rest merging, ties, header tags, source refusals");
@@ -191,6 +193,18 @@ internal static class MucoMsxCompileTests
         check(Refused(macros+"A o4 *9\r\n",null)=="Error line 11 (code 16): Invalid macro definition\n> A o4 *9","Nine nested macros were not code 16.");
         check(Refused(macros+"A o4 c4\r\nMSXD o4 *9\r\n",null)?.StartsWith("Error line 12 (code 16)")==true,"Nine nested macros on an MSX row were not code 16.");
         check(Refused(macros+"A o4 c4 ; *9\r\nB @\"*9\" c4\r\n",null)?.Contains("(code 16)")!=true,"A macro id in a comment or a voice name was counted.");
+        // **n is added to the macro numbers after it, on the part's later rows and out of a macro too. It takes the
+        // extended format, as a macro above 255 does, and the depth is that of the macros it comes to.
+        string Shifted(int deep)=>string.Concat(Enumerable.Range(1,deep).Select(i=>"#*"+(10+i)+"{"+(i==deep?"c4":"*"+(i+1))+"}\r\n"))+"A o4 **10*1\r\n";
+        check(Sha(Compile("#*2{**2}\r\nA o4 *2c4\r\n"))=="82472d47363456796f399d64ccdaf53fdf93fd535a9b3c0cbf696e312eb50a56","A **n was read as a macro call.");
+        check(Sha(Compile("#*2{**2}\r\n#*3{c4}\r\nA o4 *2\r\nA *1\r\n"))=="8d2ea55ec001465d5c8123d9fa78e3b6204db73a98dcb5ac4547f9327481e78f","A macro's **n is not in force on the part's next row.");
+        check(Sha(Compile(Shifted(4)))=="db6185938b26b65587638846fbffdd507c52a488e52f2f7d6881566e0da2e71c","A **n with four nested macros differs from MucoMSX.");
+        check(Sha(Compile(Shifted(8)))=="fbf685b30729deca9c1994ea41c2563b00d43b8ed2664e812668f7eed4d0b5de","A **n with eight nested macros differs from MucoMSX.");
+        check(Refused(Shifted(9),null)=="Error line 10 (code 16): Invalid macro definition\n> A o4 **10*1","Nine macros nested by a **n were not code 16.");
+        check(Refused(macros+"A o4 *$9\r\n",null)?.Contains("(code 16)")==true,"Nine nested macros called in hexadecimal were not code 16.");
+        check(Sha(Compile("#*300{c4}\r\n#*44{e4}\r\nA o4 *300\r\n"))=="7a5efc5c57b426c686d7f5bf358a1a2ada5430e82a712133056f021860d93544","A macro above 255 differs from MucoMSX.");
+        check(Sha(Compile("#*2{**2}\r\nA o4 c4\r\n"))=="ad173ff88521e5e648b4c6a5b484c048b2302e394fc1c41ad12e4fc99302a870","A **n in a macro nothing calls was counted.");
+        check(Sha(Compile("A o4 c4!**2\r\n"))=="6316b66e57fafb1054b622516409014db4c6b7d55df3c59652d923d874c999a9","A **n after the part's end was counted.");
 
         // An MSX-grammar score must fit one input window of the MucoMSX loader.
         string packed="MSXA t200 o4 ?DB1 c8c8\r\n";

@@ -183,6 +183,9 @@ Output corrections found by comparing the larger test set:
 * A track row that calls macros nested more than four deep makes the score
   extended (muPb), as in MucoMSX. Nine or more deep is refused with code 16
   (`Invalid macro definition`) on the first such row in the file.
+  A number shift (`**n`) and a macro above 255 that a part plays make it extended
+  too. The depth is that of the macros the shifted numbers come to; a shift holds
+  on the part's later rows and after the macro it is in.
 * An MSX-grammar score (the packed path) that does not fit one input window of
   the MucoMSX loader is refused with code 9. The loader reads 128-byte records
   and ends a window after the last CR/LF of the record that brings it to 15,000
