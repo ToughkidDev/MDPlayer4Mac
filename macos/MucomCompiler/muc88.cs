@@ -207,6 +207,9 @@ namespace mucomDotNET.Compiler
 
         // *	ﾏｸﾛｾｯﾄ*
 
+        private readonly List<int> openMacros = new List<int>();   // the macro of each call on bufMacStack
+        private int partMacros;     // where the part's own calls start there (a part may end inside a macro: !)
+
         public EnmFCOMPNextRtn SETMAC()
         {
             mucInfo.srcCPtr++;
@@ -244,6 +247,17 @@ namespace mucomDotNET.Compiler
                 n &= 0xff;
             }
             mucInfo.srcCPtr = ptr;
+
+            // MDPlayer4Mac: the same call is met inside itself. A macro whose end is not reached (an o, v or
+            // # before its } takes the } away, or a ; hides it) is read on into the rows below it, down to
+            // this call again, without end: the memory of the machine was the only limit.
+            for (int i = partMacros; i < work.ADRSTC; i += 2)
+            {
+                if (mucInfo.bufMacStack.Get(i) == mucInfo.srcCPtr && mucInfo.bufMacStack.Get(i + 1) == mucInfo.srcLinPtr + 1 && openMacros[i / 2] == n)
+                    throw new MucException("The macro *" + n + " calls itself, or the compiler does not reach its end, so this call would never end. Write the number of an o or v at the end of a macro (o4), + for a sharp, and } before any comment.", mucInfo.row, mucInfo.col);
+            }
+            if (openMacros.Count > work.ADRSTC / 2) openMacros.RemoveRange(work.ADRSTC / 2, openMacros.Count - work.ADRSTC / 2);
+            openMacros.Add(n);
 
             //戻り先を記憶
             mucInfo.bufMacStack.Set(work.ADRSTC, mucInfo.srcCPtr);//col
@@ -4501,6 +4515,7 @@ namespace mucomDotNET.Compiler
 
                 work.bufStartPtr = work.MDATA;
                 work.MacroShift = 0;
+                partMacros = work.ADRSTC;
 
                 COMPST();
                 if (mucInfo.ErrSign) return;

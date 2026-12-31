@@ -136,6 +136,16 @@ internal static class MucoMsxCompileTests
         string onRow=Refused("#title t\n\nPSGS ?FD10={?XM2,1\nPSGS ?XP512,12,1 ?FR}\nMSXD ?XU1 ?XT1 v12 o4 ?FC10 c%2 !\n");
         check(onRow!=null && onRow.StartsWith("Error, line unknown (code 9): Command not valid for this channel\nline 4: PSGS: ") && !onRow.Contains("(column"),
             "A refusal of the MSX grammar did not name the row as written: "+onRow);
+        // A macro whose end is not reached, called from below it, and one that calls itself: refused at once (they were read
+        // without end). The same macros where the compiler does come to an end stay as they were.
+        foreach (string endless in new[] { "#*1{>>o}\nD l8 c*1de\nD g4\n", "#*1{>>o}\nD @0 v9 l8 c*1de\n", "#*1{c;d}\nK *1\n", "#*1{c#}\nMSXD *1\n", "#*1{r}\n#*2{**1*1}\nD *2\n" })
+        {
+            string why = "";
+            try { NativeMucCompiler.Compile(Encoding.ASCII.GetBytes(endless)); } catch (FormatException e) { why = e.Message; }
+            check(why.Contains("would never end"), "An endless macro was not refused: " + endless + why);
+        }
+        foreach (string ends in new[] { "#*1{c!}\nAB l8 *1d\nC e\n", "#*1{c}\n#*2{*1*1}\nAB l8 *2*2*1 [*2]3\n", "D c*1d\n#*1{>>o}\nD e\n", "#*1{>>o}\nD c!*1d\n", "#*1{r}\n#*2{**1*0}\nD *2\n" })
+            check(NativeMucCompiler.Compile(Encoding.ASCII.GetBytes(ends)) != null, "A song with an end was refused: " + ends);
         Console.WriteLine("PASS MucoMSX MUC output: classic/extended mode, column-1 rows, rest merging, ties, header tags, source refusals");
     }
 

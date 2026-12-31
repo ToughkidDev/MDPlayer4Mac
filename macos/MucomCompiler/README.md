@@ -23,6 +23,12 @@ driver takes for `E`; W0412 only of a `t` on an SSG part after its start; W0401
 of `r&` but not of `r^4`, which is right. W0407 (`p` on an SSG part) and W0410
 (voices 0 and 1) are left out.
 
+A macro call that is met inside itself is an error. Upstream reads a macro on into
+the rows below it when an `o`, `v` or `#` before its `}` takes the `}` away or a `;`
+hides it. A call from below the macro then comes again and again, and the compiler
+took memory without end. A macro that calls itself over `**n` did the same. The
+output of every score that has an end is unchanged.
+
 `expand.cs` is the same source with two changes. The search for an FM voice
 (`FVTEXT`) passes over `  @Wn` waveform definitions. Upstream reads them as
 voice 0, so a waveform above `  @0` took its place (with warning W0409).
