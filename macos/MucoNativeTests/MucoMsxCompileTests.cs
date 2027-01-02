@@ -222,6 +222,13 @@ internal static class MucoMsxCompileTests
         check(Sha(Compile("#*1{c4v9& }\r\n#*2{*1}\r\nA o4 *2d4\r\n"))=="f513ced90994b51de61be12ae32c9aeabf84a03d604eb482fd22e82490c09b44","A & after a command at the end of a macro left its tie.");
         check(Sha(Compile("#*1{[c4]2&}\r\nA o4 *1d4\r\n"))=="d72fdcc590fce5f68d56a74582ecd889bee1b763098f52386fca2cca07cdedc6","A & after a repeat at the end of a macro left its tie.");
         check(Sha(Compile("#*1{c4&&}\r\nA o4 *1d4\r\n"))=="6dec4d70e8f0bf5b43442d46e3553a4e677025921747376eed99a0a6a4120866","Two & at the end of a macro differ from MucoMSX.");
+        // A part holds 65,535 bytes; over that it is an error with the part's name and its place, whichever part it is.
+        foreach(string part in new[]{"A","D","F"})
+        {
+            string Long(int notes){var t=new StringBuilder(part+" o4\r\n");for(int i=0;i<notes;i+=100)t.Append(part+" l16 ").Append(string.Concat(Enumerable.Repeat("cdefgab",15)).AsSpan(0,Math.Min(100,notes-i))).Append("\r\n");return t+(part=="F"?"":"F o4 c4\r\n");}
+            check(MDPlayer.MucoNative.MucomCompileMode.Compile(Encoding.Latin1.GetBytes(Long(32760)),_=>null,out string why)!=null,part+": a part of under 65,536 bytes was refused: "+why);
+            check(MDPlayer.MucoNative.MucomCompileMode.Compile(Encoding.Latin1.GetBytes(Long(32900)),_=>null,out string said)==null && said.Contains("65535byte") && said.Contains("Ch."+part+":") && said.Contains("row:3"),part+": a part of over 65,535 bytes: "+said);
+        }
 
         // An MSX-grammar score must fit one input window of the MucoMSX loader.
         string packed="MSXA t200 o4 ?DB1 c8c8\r\n";

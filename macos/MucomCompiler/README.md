@@ -39,6 +39,10 @@ nothing (upstream: an error). In a slide (`{c<c}`) nothing stops them: the octav
 on below `o1`, where the notes are those of `o8` down, and above `o8`, till an `o`.
 A `&` right before a macro's `}` leaves no tie, whatever stands before it (`{r&}`).
 
+A part whose data is over 65,535 bytes is an error (E0700), for every part and at the
+row and column where it goes over. Upstream checks the last part only when the song has
+no pages, so a longer part was compiled without a word and had no sound.
+
 `expand.cs` is the same source with two changes. The search for an FM voice
 (`FVTEXT`) passes over `  @Wn` waveform definitions. Upstream reads them as
 voice 0, so a waveform above `  @0` took its place (with warning W0409).

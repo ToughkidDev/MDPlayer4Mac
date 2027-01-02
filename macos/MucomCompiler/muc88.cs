@@ -4986,6 +4986,19 @@ namespace mucomDotNET.Compiler
         CMPE2:
             mucInfo.bufDst.Set(work.MDATA++, new MmlDatum(0));   // SET END MARK = 0
 
+            // MDPlayer4Mac: a part's addresses are 16-bit. Upstream's check at the end of a song looks at
+            // the last part only when the format has no pages (bufCount[0][0][0]), so a longer part lost
+            // its sound without a word: every part is checked here, and the place it goes over is said.
+            if (work.MDATA - work.bufStartPtr > 0xffff)
+            {
+                LinePos over = mucInfo.bufDst.Get(work.bufStartPtr + 0xffff)?.linePos;
+                for (int i = work.bufStartPtr + 0xfffe; over == null && i > work.bufStartPtr + 0xff00; i--) over = mucInfo.bufDst.Get(i)?.linePos;
+                string name = work.GetTrackCharacterFromChipValue(work.ChipIndex, work.CHIP_CH).ToString() + (work.pageNow > 0 ? work.pageNow.ToString() : "");
+                throw new MucException(
+                    string.Format(msg.get("E0700"), name, work.MDATA - work.bufStartPtr)
+                    , over?.row ?? mucInfo.row, over?.col ?? mucInfo.col);
+            }
+
             //KUMA:Result表示用のbufCountをセット
             if (!mucInfo.isExtendFormat)
             {

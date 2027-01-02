@@ -192,6 +192,8 @@ Output corrections found by comparing the larger test set:
 * A `<` at `o1` and a `>` at `o8` change nothing on those rows. In a slide (`{c<c}`) the
   octave goes on past them, to the notes of the other end, till an `o`.
 * A `&` right before a macro's `}` leaves no tie, whatever stands before it.
+* A part whose compiled data is over 65,535 bytes is an error (E0700) that names the part
+  and the place where it goes over. It used to lose its sound without a word.
 * An MSX-grammar score (the packed path) that does not fit one input window of
   the MucoMSX loader is refused with code 9. The loader reads 128-byte records
   and ends a window after the last CR/LF of the record that brings it to 15,000
